@@ -117,7 +117,7 @@ describe("QA fixes Dec 25", () => {
   it("7. front desk script has a billing question scenario", async () => {
     const r = await call("front_desk_script_generator", { scenario: "billing_question", practice_name: "Sample Dental Office" });
     expect(r.isError).toBe(false);
-    expect(r.content[0].text).toContain("billing_question");
+    expect(r.content[0].text).toContain("Dental Front-Desk Phone Script: Billing question");
     expect(r.content[0].text).toContain("Sample Dental Office");
     expect(r.content[0].text.toLowerCase()).toContain("bill");
     const tool = ALL_TOOLS.find((t) => t.name === "front_desk_script_generator")!;

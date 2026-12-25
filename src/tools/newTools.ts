@@ -1,3 +1,6 @@
+import { renderMessages } from "./messagesContent";
+import { buildScript, SCRIPT_LABELS } from "./scriptsContent";
+import { CDT_EXTRAS, CATEGORY_EXAMPLES } from "./cdtContent";
 import { ToolDefinition, requireEnum, optionalEnum, requireText, optionalText } from "../types";
 
 export const patientMessageWriterTool: ToolDefinition = {
@@ -40,119 +43,7 @@ export const patientMessageWriterTool: ToolDefinition = {
     const channel = optionalEnum(args, "channel", ["sms", "email"], "sms");
     const tone = optionalEnum(args, "tone", ["warm", "professional", "friendly", "concise"], "warm");
 
-    const greeting =
-      tone === "professional"
-        ? "Hello [Patient First Name],"
-        : tone === "concise"
-          ? "Hi [Patient First Name],"
-          : "Hi [Patient First Name],";
-
-    const templates: Record<string, { subject: string; sms: string; email: string }> = {
-      recall: {
-        subject: "Time for your routine visit at [Practice Name]",
-        sms:
-          greeting +
-          " it is time for your routine dental checkup at [Practice Name]. Book a convenient time here: [Booking Link] or call [Phone Number]. Reply STOP to opt out.",
-        email: [
-          greeting,
-          "",
-          "It is time for your routine dental checkup and cleaning at [Practice Name]. Keeping up with regular visits helps keep your smile healthy and prevents surprises.",
-          "",
-          "Reserve your next visit online anytime: [Booking Link]",
-          "Or call our front desk at [Phone Number] and we will be happy to find a time that fits your schedule.",
-          "",
-          "Warm regards,",
-          "The [Practice Name] Team",
-        ].join("\n"),
-      },
-      no_show: {
-        subject: "We missed you today at [Practice Name]",
-        sms:
-          greeting +
-          " we missed you at [Practice Name] today and hope everything is okay. When you are ready to reschedule, pick a new time here: [Booking Link] or call [Phone Number]. Reply STOP to opt out.",
-        email: [
-          greeting,
-          "",
-          "We missed seeing you at [Practice Name] today and hope all is well. We know schedules can change unexpectedly.",
-          "",
-          "Whenever you are ready, you can choose a new appointment time here: [Booking Link], or call our office at [Phone Number].",
-          "",
-          "Best regards,",
-          "The [Practice Name] Team",
-        ].join("\n"),
-      },
-      reactivation: {
-        subject: "We would love to welcome you back to [Practice Name]",
-        sms:
-          greeting +
-          " it has been a while since your last visit to [Practice Name]! We would love to see you again. Schedule your next checkup here: [Booking Link] or call [Phone Number]. Reply STOP to opt out.",
-        email: [
-          greeting,
-          "",
-          "It has been a while since we last saw you at [Practice Name], and we would love to welcome you back.",
-          "",
-          "Routine checkups are quick and easy to schedule. Pick a time that works for you online at [Booking Link], or call our team at [Phone Number].",
-          "",
-          "Looking forward to seeing you,",
-          "The [Practice Name] Team",
-        ].join("\n"),
-      },
-      review_request: {
-        subject: "Thank you for visiting [Practice Name]",
-        sms:
-          greeting +
-          " thank you for visiting [Practice Name]! If you had a great experience, a quick Google review helps local families find us: [Google Review Link]. Reply STOP to opt out.",
-        email: [
-          greeting,
-          "",
-          "Thank you for trusting [Practice Name] with your care. Feedback from patients like you helps our team keep improving and helps neighbors find a dental office they can feel comfortable with.",
-          "",
-          "If you have 30 seconds, we would truly appreciate a quick Google review: [Google Review Link]",
-          "",
-          "Thank you again,",
-          "The [Practice Name] Team",
-        ].join("\n"),
-      },
-      appointment_reminder: {
-        subject: "Upcoming appointment reminder from [Practice Name]",
-        sms:
-          greeting +
-          " reminder: you have an upcoming visit at [Practice Name] on [Appointment Date] at [Appointment Time]. Reply C to confirm or call [Phone Number] to reschedule. Reply STOP to opt out.",
-        email: [
-          greeting,
-          "",
-          "This is a friendly reminder of your upcoming visit at [Practice Name] on [Appointment Date] at [Appointment Time].",
-          "",
-          "Location: [Practice Address]",
-          "Need to adjust your time? Call us at [Phone Number] or use [Booking Link].",
-          "",
-          "See you soon,",
-          "The [Practice Name] Team",
-        ].join("\n"),
-      },
-    };
-
-    const chosen = templates[type];
-    const out: string[] = [
-      "Dental Patient Message Template (" + type + ", " + channel.toUpperCase() + ", " + tone + " tone)",
-      "",
-    ];
-
-    if (channel === "email") {
-      out.push("Subject: " + chosen.subject);
-      out.push("");
-      out.push(chosen.email);
-    } else {
-      out.push(chosen.sms);
-    }
-
-    out.push("");
-    out.push("Privacy note: Keep messages free of clinical diagnoses or specific procedures, and replace placeholders inside your HIPAA-compliant practice messaging system.");
-    out.push("");
-    out.push("Explore all free dental tools: https://getaron.ai/tools");
-    out.push("Aron automates two-way patient texting, reminders, recall, and review requests: https://getaron.ai/features/two-way-texting-for-dentists");
-
-    return out.join("\n");
+    return renderMessages(type, channel, tone);
   },
 };
 
@@ -189,53 +80,12 @@ export const frontDeskScriptGeneratorTool: ToolDefinition = {
     const scenario = requireEnum(args, "scenario", ["new_patient", "after_hours", "insurance_question", "billing_question", "emergency", "cancellation_reschedule"]);
     const practice = optionalText(args, "practice_name", 80, "[Practice Name]");
 
-    const scripts: Record<string, string[]> = {
-      new_patient: [
-        "Greeting: 'Thank you for calling " + practice + ", this is [Staff Name]. How can I help you today?'",
-        "Build rapport: 'We would love to welcome you as a new patient! May I get your first name and what brings you in, a routine checkup and cleaning or a specific concern?'",
-        "Offer two specific appointment choices: 'We have an opening on [Day 1] at [Time 1] or [Day 2] at [Time 2]. Which works better for you?'",
-        "Gather essentials smoothly: Confirm full name, callback number, email for digital intake forms, and whether they have dental insurance to verify ahead of time.",
-        "Close with clarity: 'You are all set for [Date] at [Time]. I am texting you a quick link for your new-patient forms so check-in is fast. We look forward to meeting you!'",
-      ],
-      after_hours: [
-        "Greeting: 'Thank you for calling " + practice + ". Our office is currently closed; our regular hours are [Office Hours].'",
-        "Triage urgent needs: 'If you are experiencing a life-threatening medical emergency, please call 911 or go to the nearest emergency room. For an urgent dental concern after hours, press [Key] or leave your name, number, and a brief note so our on-call team can follow up.'",
-        "Capture non-urgent requests: 'To request an appointment right away, visit [Website Booking Link] or leave your name, callback number, and preferred day, and our team will call you first thing when we open.'",
-      ],
-      insurance_question: [
-        "Greeting & reassurance: 'Great question! We work with most major PPO dental plans and file claims on your behalf as a courtesy.'",
-        "Clarify without guessing coverage: 'Every employer plan has different benefits, so I would be happy to verify your exact coverage before your visit so there are no surprises.'",
-        "Pivot to booking: 'What is the name of your dental plan? Let's also reserve a convenient appointment slot for you while we verify your benefits. Would [Day 1] or [Day 2] work better?'",
-      ],
-      billing_question: [
-        "Listen and acknowledge: 'Thank you for calling " + practice + ", [Caller Name]. I understand a bill can be confusing or frustrating, and I am sorry for the trouble. Let me pull up your account so we can go through it together.'",
-        "Explain the charges clearly: Walk through each line on the statement in plain language, such as the treatment provided, what insurance paid or is expected to pay, any adjustments, and the remaining patient balance. Do not guess amounts; if something is unclear, say you will check and follow up.",
-        "Handle an upset caller calmly: 'I hear you, and I want to make sure this is right. Let me review the details with our billing team and call you back by [Day/Time] with a clear answer.' Stay calm, avoid arguing, and never discuss another patient's account.",
-        "Offer solutions: Explain accepted payment methods and any payment plan options the office offers, and mention that a detailed statement can be sent securely if helpful.",
-        "Close with a next step: 'To recap, I will [next step] and follow up with you by [Day/Time]. Is there anything else I can help you with today?'",
-      ],
-      emergency: [
-        "Calm, empathetic opening: 'I am so sorry you are dealing with that, [Caller Name]. Let's get you taken care of as quickly as possible.'",
-        "Quick safety & triage check: Ask if there is severe swelling affecting breathing or swallowing (if yes, advise immediate emergency medical care). Otherwise ask about pain level, broken/knocked-out tooth, or swelling.",
-        "Book urgent evaluation: 'We reserve time for urgent visits. I can get you in with Dr. [Doctor Name] today at [Time]. Does that work?'",
-        "Reassure & confirm: Confirm callback number, address, and parking instructions so the patient arrives calmly.",
-      ],
-      cancellation_reschedule: [
-        "Warm response: 'Thank you for letting us know ahead of time, [Caller Name]. Let's get a new time on the calendar right away so you do not fall behind on your care.'",
-        "Keep momentum: 'Dr. [Doctor Name] / [Hygienist Name] has an opening on [Day 1] at [Time 1] or [Day 2] at [Time 2]. Which one fits better?'",
-        "Offer waitlist if needed: 'If neither works, I can reserve [Next Date] and add you to our priority shortlist if an earlier spot opens up.'",
-      ],
-    };
-
-    const steps = scripts[scenario];
-
     return [
-      "Dental Front-Desk Phone Script (" + scenario + ")",
+      "Dental Front-Desk Phone Script: " + SCRIPT_LABELS[scenario],
       "Practice: " + practice,
       "",
-      ...steps.map((s, idx) => (idx + 1) + ". " + s),
+      ...buildScript(scenario, practice),
       "",
-      "Explore all free dental tools: https://getaron.ai/tools",
       "Aron's 24/7 AI receptionist answers calls, handles common questions, and books appointments automatically: https://getaron.ai/features/ai-receptionist-for-dentists",
     ].join("\n");
   },
@@ -464,17 +314,25 @@ export const cdtInsuranceExplainerTool: ToolDefinition = {
     }
 
     if (entry) {
-      return [
-        entry.title,
-        "",
-        "Plain-English explanation: " + entry.summary,
-        "Front-desk tip: " + entry.frontDeskNote,
+      const key = Object.keys(CDT_AND_INSURANCE_GLOSSARY).find((k) => CDT_AND_INSURANCE_GLOSSARY[k] === entry) || "";
+      const extra = CDT_EXTRAS[key];
+      const lines = [entry.title];
+      if (extra) lines.push("Category: " + extra.category);
+      lines.push("", "Plain-English explanation: " + entry.summary, "");
+      if (extra) lines.push("Related codes the front desk may see: " + extra.related, "");
+      lines.push("Front-desk tip: " + entry.frontDeskNote);
+      if (extra) {
+        lines.push("", "What to verify on the plan", ...extra.verify.map((v) => "- " + v));
+        lines.push("", "Common reasons claims are delayed", ...extra.delayed.map((v) => "- " + v));
+        lines.push("", "How to explain it to a patient", '"' + extra.explain + '"');
+      }
+      lines.push(
         "",
         "Note: This explanation is for general front-desk education only and is not billing, coding, or clinical advice. Always verify current CDT guidelines and each patient's plan details.",
         "",
-        "Explore all free dental tools: https://getaron.ai/tools",
-        "Aron automates dental insurance verification before the patient arrives: https://getaron.ai/features/insurance-verification-for-dentists",
-      ].join("\n");
+        "Aron automates dental insurance verification before the patient arrives: https://getaron.ai/features/insurance-verification-for-dentists"
+      );
+      return lines.join("\n");
     }
 
     // Fallback for unlisted CDT codes by category prefix
@@ -499,15 +357,30 @@ export const cdtInsuranceExplainerTool: ToolDefinition = {
       }
     }
 
+    const examples = codeMatch ? CATEGORY_EXAMPLES[codeMatch[0].slice(0, 2)] || [] : [];
+    const exampleLines = examples.length
+      ? ["", "Common codes in this category that this tool explains:", ...examples.map((c) => "- " + CDT_AND_INSURANCE_GLOSSARY[c].title)]
+      : [];
+
     return [
       "CDT / Insurance Lookup: " + raw,
       "",
       categoryNote,
-      "Front-desk checklist: Confirm the code description in your current ADA CDT manual, verify the patient's plan benefits (frequency limits, waiting periods, downgrade rules, and pre-authorization requirements), and document clinical necessity where required.",
+      ...exampleLines,
+      "",
+      "Front-desk checklist:",
+      "- Confirm the code description in your current ADA CDT manual.",
+      "- Verify the patient's plan benefits: frequency limits, waiting periods, downgrade rules, and pre-authorization requirements.",
+      "- Check how much of the annual maximum remains and whether the deductible applies.",
+      "- Document clinical necessity where required.",
+      "",
+      "Common reasons claims are delayed",
+      "- Missing X-rays or clinical notes requested by the payer.",
+      "- Frequency or replacement limit not met.",
+      "- Coordination of benefits information missing when the patient has two plans.",
       "",
       "Note: This guidance is for general front-desk education only and is not billing, coding, or clinical advice.",
       "",
-      "Explore all free dental tools: https://getaron.ai/tools",
       "Aron automates dental insurance verification before the patient arrives: https://getaron.ai/features/insurance-verification-for-dentists",
     ].join("\n");
   },

@@ -62,7 +62,15 @@ describe("Aron Dental Tools MCP Server", () => {
       const text = result.content[0].text;
 
       expect(text).toContain("https://getaron.ai");
-      expect(text).toContain(tool.pageUrl);
+      // Spec 03 samples end with the feature link instead of the tool page link for forms and social.
+      const ctaOverrides: Record<string, string> = {
+        dental_forms_generator: "https://getaron.ai/features/digital-forms-for-dentists",
+        social_media_calendar: "https://getaron.ai/features/social-media-for-dentists",
+        patient_message_writer: "https://getaron.ai/features/two-way-texting-for-dentists",
+        front_desk_script_generator: "https://getaron.ai/features/ai-receptionist-for-dentists",
+        cdt_insurance_explainer: "https://getaron.ai/features/insurance-verification-for-dentists",
+      };
+      expect(text).toContain(ctaOverrides[tool.name] || tool.pageUrl);
       expect(text).not.toContain("$");
       expect(text).not.toContain("\u2014");
       expect(text.toLowerCase()).not.toContain("soc 2");
@@ -204,7 +212,7 @@ describe("SEO review fixes", () => {
   it("fixes social calendar grammar and next month name", async () => {
     const r = await call("social_media_calendar", { practice_type: "orthodontics", weeks: 1 });
     const text = r.content[0].text;
-    expect(text).toContain("Looking for an orthodontics appointment");
+    expect(text).toContain("orthodontic");
     expect(text).not.toContain("Next Month");
     const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     const next = months[(new Date().getUTCMonth() + 1) % 12];

@@ -1,3 +1,6 @@
+import { FULL_FORMS, FORM_REVIEW_NOTE, FORM_PLACEHOLDER_NOTE } from "./formsContent";
+import { renderBusinessPlan } from "./planContent";
+import { renderSocialCalendar } from "./socialContent";
 import {
   ToolDefinition,
   InputError,
@@ -527,19 +530,19 @@ export const dentalFormsGeneratorTool: ToolDefinition = {
     const city = optionalText(args, "city", 80);
     const phone = optionalText(args, "phone", 40);
 
-    const tpl = FORM_TEMPLATES[typeKey];
+    const tpl = FULL_FORMS[typeKey];
     const headerParts = [practiceName, city, phone].filter(Boolean).join(" | ");
 
     return [
       tpl.title,
       headerParts,
       "",
-      "Template Sections (all fields use blank placeholders; never enter patient PHI into public tools):",
-      ...tpl.sections.map((s) => "- " + s),
+      FORM_PLACEHOLDER_NOTE,
       "",
-      "Note: Have your practice counsel or compliance advisor review consent and financial forms for your state requirements.",
+      ...tpl.body,
       "",
-      "Generate and customize printable or digital forms: https://getaron.ai/tools/dental-forms-generator",
+      FORM_REVIEW_NOTE,
+      "",
       "Aron sends mobile digital patient forms that sync straight into your schedule: https://getaron.ai/features/digital-forms-for-dentists",
     ].join("\n");
   },
@@ -587,37 +590,7 @@ export const socialMediaCalendarTool: ToolDefinition = {
     const month = normalizeMonth(optionalText(args, "month", 30, nextMonthName()));
     const weeks = parseWeeks(args.weeks);
     const tone = optionalText(args, "tone", 60, "warm and professional");
-    const article = /^[aeiou]/i.test(practiceType) ? "an" : "a";
-
-    const postTemplates = [
-      { day: "Week 1, Mon", platform: "Instagram & Facebook", theme: "Patient Education", caption: "Quick tip from our " + practiceType + " team for " + month + ": consistent daily habits and routine checkups prevent bigger surprises later. Have a question for the doctor? Drop it in the comments." },
-      { day: "Week 1, Wed", platform: "Instagram Reels / TikTok", theme: "Behind the Scenes", caption: "Ever wondered what happens during a visit at [Practice Name]? Take a 20-second tour of our office and meet the team who keeps your visits comfortable." },
-      { day: "Week 1, Fri", platform: "Google Business Profile", theme: "Appointment Availability", caption: "Looking for " + article + " " + practiceType + " appointment in " + month + "? We have new-patient and routine openings available. Book online or call [Phone Number]." },
-      { day: "Week 2, Mon", platform: "Instagram & Facebook", theme: "Team Spotlight", caption: "Meet [Team Member Name], who helps patients feel welcome every day at [Practice Name]. Say hello at your next visit!" },
-      { day: "Week 2, Wed", platform: "Facebook & Google Business", theme: "FAQ Answer", caption: "Patients often ask how often they should schedule routine " + practiceType + " checkups. Here is how our team tailors visit intervals to each patient." },
-      { day: "Week 2, Fri", platform: "Instagram Carousel", theme: "Review Highlight (with consent)", caption: "Thank you to our wonderful community for trusting [Practice Name] with your care. Read more patient stories on our Google profile." },
-      { day: "Week 3, Mon", platform: "Instagram Reels / TikTok", theme: "Myth vs Fact", caption: "Common dental myth vs fact from our " + practiceType + " team. Save this post for your next visit!" },
-      { day: "Week 3, Wed", platform: "Google Business Profile", theme: "Service Highlight", caption: "Learn how our " + practiceType + " services help patients in [City] stay comfortable and confident year-round." },
-      { day: "Week 3, Fri", platform: "Instagram & Facebook", theme: "Community Connection", caption: "Proud to serve families across [City] this " + month + ". Wishing everyone a healthy weekend!" },
-      { day: "Week 4, Mon", platform: "Instagram Carousel", theme: "Comfort & Technology", caption: "Modern tools and a gentle approach make visits smoother than ever. Ask our front desk about comfort options before your next appointment." },
-      { day: "Week 4, Wed", platform: "Facebook & Instagram", theme: "Seasonal Reminder", caption: "A quick " + month + " reminder from [Practice Name]: reserve your upcoming cleaning or consultation before calendars fill up." },
-      { day: "Week 4, Fri", platform: "Google Business Profile", theme: "Direct Booking CTA", caption: "Ready to schedule? Book your next " + practiceType + " visit online in minutes at [Website URL]." },
-    ];
-
-    const count = weeks === 1 ? 3 : weeks === 4 ? 12 : 6;
-    const selected = postTemplates.slice(0, count);
-
-    return [
-      "Dental Social Media Calendar (" + month + ")",
-      "Practice type: " + practiceType + " | Tone: " + tone + " | Length: " + weeks + (weeks === 1 ? " week" : " weeks"),
-      "",
-      ...selected.map((p) => "- " + p.day + " (" + p.platform + ") [" + p.theme + "]: " + p.caption),
-      "",
-      "Reminder: Never post patient photos or testimonials without documented patient consent.",
-      "",
-      "Build a full custom calendar: https://getaron.ai/tools/free-dental-social-media-calendar",
-      "Aron schedules dental social media posts and Google Business updates automatically: https://getaron.ai/features/social-media-for-dentists",
-    ].join("\n");
+    return renderSocialCalendar(practiceType, month, weeks, tone);
   },
 };
 
@@ -657,33 +630,9 @@ export const dentalBusinessPlanOutlineTool: ToolDefinition = {
   run(args) {
     const stage = requireEnum(args, "practice_stage", ["startup", "acquisition", "expansion", "growth"]);
     const practiceType = optionalText(args, "practice_type", 60, "general dental practice");
-    const goals = optionalText(args, "goals", 300, "steady new-patient growth, high schedule utilization, and strong patient retention");
-
-    const stageFocus: Record<string, string> = {
-      startup: "Site selection, build-out budget, equipment financing, credentialing timeline, and pre-launch local SEO.",
-      acquisition: "Chart audit, hygiene retention plan, staff transition, patient communication letter, and lender cash-flow coverage.",
-      expansion: "Adding operatories or a second location, associate hiring plan, centralized phone coverage, and cross-location marketing.",
-      growth: "Reducing missed calls, improving case acceptance, reactivating overdue recall patients, and scaling Google reviews.",
-    };
-
-    return [
-      "Dental Business Plan Outline (" + stage.toUpperCase() + ")",
-      "Practice type: " + practiceType,
-      "Goals: " + goals,
-      "Stage focus: " + stageFocus[stage],
-      "",
-      "1. Executive Summary: Mission, ownership structure, location overview, and 1-year and 3-year targets.",
-      "2. Practice & Clinical Services: Core procedures, specialty positioning, technology differentiators, and fee/insurance mix.",
-      "3. Local Market & Competitor Analysis: Service area demographics, nearby dental practices, local map-pack gaps, and referral sources.",
-      "4. Patient Acquisition & Marketing Plan: Google Business Profile, local SEO, website conversion, online booking, review generation, and paid search.",
-      "5. Front-Desk & Operations Plan: Phone coverage (including after-hours), scheduling rules, digital intake forms, insurance verification, and recall workflows.",
-      "6. Team & Staffing Plan: Provider schedule, hygienists, assistants, front-desk roles, and hiring milestones.",
-      "7. Financial Projections: Startup or capital costs, monthly overhead, break-even patient volume, production vs collections, and 3-year cash-flow forecast.",
-      "8. Risks & Mitigation: Staffing continuity, payer mix shifts, missed calls, and compliance (HIPAA, OSHA, state dental board).",
-      "",
-      "Generate a full plan on the site: https://getaron.ai/tools/dental-business-plan",
-      "Aron tracks practice financials, marketing ROI, and front-desk performance in one place: https://getaron.ai/features/practice-financials-for-dentists",
-    ].join("\n");
+    const goalsRaw = optionalText(args, "goals", 300);
+    const goals = goalsRaw || "steady new-patient growth, high schedule utilization, and strong patient retention";
+    return renderBusinessPlan(stage as "startup" | "acquisition" | "expansion" | "growth", practiceType, goals, !!goalsRaw);
   },
 };
 

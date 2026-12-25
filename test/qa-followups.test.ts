@@ -17,11 +17,12 @@ describe("QA follow-ups Dec 25", () => {
     for (const m of spanish) {
       const r = await call("social_media_calendar", { practice_type: "odontologia cosmetica", month: m, weeks: 1 });
       expect(r.isError, m).toBe(false);
-      expect(r.content[0].text).toContain("Dental Social Media Calendar (" + expected[m.toLowerCase()] + ")");
+      const english: Record<string, string> = { Enero: "January", Febrero: "February", Marzo: "March", Abril: "April", Mayo: "May", Junio: "June", Julio: "July", Agosto: "August", Septiembre: "September", Octubre: "October", Noviembre: "November", Diciembre: "December" };
+      expect(r.content[0].text).toContain("Dental Social Media Calendar (" + english[expected[m.toLowerCase()]] + ")");
       expect(r.content[0].text).toContain("Length: 1 week\n");
     }
     const year = await call("social_media_calendar", { practice_type: "general dentistry", month: "diciembre 2026" });
-    expect(year.content[0].text).toContain("Dental Social Media Calendar (Diciembre)");
+    expect(year.content[0].text).toContain("Dental Social Media Calendar (December)");
     for (const m of ["December", "Dec", "jan", "Sept", "December 2026"]) {
       const r = await call("social_media_calendar", { practice_type: "general dentistry", month: m });
       expect(r.isError, m).toBe(false);
