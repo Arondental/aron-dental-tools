@@ -6,6 +6,7 @@ export const SERVER_INFO = {
   title: "Aron Dental Tools",
   version: "1.0.0",
   websiteUrl: "https://getaron.ai/ai-tools",
+  icons: [{ src: "https://tools.getaron.ai/icon.png", mimeType: "image/png", sizes: ["512x512"] }],
 };
 
 const LATEST_PROTOCOL = "2025-06-18";

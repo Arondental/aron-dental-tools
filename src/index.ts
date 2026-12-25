@@ -1,6 +1,8 @@
 import { handleJsonRpcMessage, SERVER_INFO } from "./mcp";
 import { ALL_TOOLS } from "./tools";
 import { RateLimiter, checkDurableRateLimit } from "./rateLimiter";
+import icon512 from "../assets/icon-512.png";
+import icon1024 from "../assets/icon-1024.png";
 
 export { RateLimiter };
 
@@ -65,6 +67,21 @@ export default {
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    if (path === "/favicon.ico" || path === "/icon.png" || path === "/icon-1024.png") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse({ error: "Method Not Allowed" }, 405);
+      }
+      const body = path === "/icon-1024.png" ? icon1024 : icon512;
+      return new Response(request.method === "HEAD" ? null : body, {
+        status: 200,
+        headers: {
+          "Content-Type": "image/png",
+          "Cache-Control": "public, max-age=86400",
+          "Access-Control-Allow-Origin": "*",
+        },
+      });
     }
 
     if (path === "/health") {

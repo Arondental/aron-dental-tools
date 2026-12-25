@@ -2,6 +2,13 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "aron-dental-tools",
   "main": "src/index.ts",
+  "rules": [
+    {
+      "type": "Data",
+      "globs": ["**/*.png"],
+      "fallthrough": true
+    }
+  ],
   "compatibility_date": "2025-04-01",
   "workers_dev": true,
   "durable_objects": {
