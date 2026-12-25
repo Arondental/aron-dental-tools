@@ -115,7 +115,8 @@ export const patientRecallCalculatorTool: ToolDefinition = {
 
     const rate = ratePct / 100;
     const annualLostRevenue = inactive * avgValue;
-    const recoveredPatients = Math.round(inactive * rate);
+    // Revenue uses the unrounded reactivated count; the count is displayed to 1 decimal.
+    const recoveredPatients = inactive * rate;
     const recoveredRevenue = recoveredPatients * avgValue;
 
     return [
@@ -128,7 +129,7 @@ export const patientRecallCalculatorTool: ToolDefinition = {
       "",
       "Results:",
       "- Annual revenue left on the table: " + formatUsd(annualLostRevenue),
-      "- Projected reactivated patients: " + recoveredPatients.toLocaleString("en-US"),
+      "- Projected reactivated patients: " + recoveredPatients.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
       "- Projected recovered revenue: " + formatUsd(recoveredRevenue),
       "",
       "Note: Results depend on how overdue patients are and how you reach them. Combining SMS, email, and phone outreach typically performs better than a single channel. Adjust the reactivation rate to compare against your own results.",
@@ -199,7 +200,7 @@ export const marketingBudgetCalculatorTool: ToolDefinition = {
       monthly_revenue: {
         type: "number",
         description: "Optional custom monthly practice revenue in USD, greater than 0 and up to 50,000,000. Overrides the default revenue tier for practice_size.",
-        minimum: 0,
+        exclusiveMinimum: 0,
         maximum: 50000000,
       },
     },

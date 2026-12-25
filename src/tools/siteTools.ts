@@ -61,12 +61,17 @@ export function nextMonthName(now: Date = new Date()): string {
   return MONTH_NAMES[(now.getUTCMonth() + 1) % 12];
 }
 
-/** Accepts a month name or common abbreviation (optionally with a year) and returns the full month name. */
+const SPANISH_MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+/** Accepts an English month name or abbreviation, or a Spanish month name, in any case (optionally with a year). Returns the full month name in the language given. */
 function normalizeMonth(value: string): string {
   const cleaned = value.trim().replace(/[,]?\s+\d{4}$/, "").replace(/\.$/, "").trim().toLowerCase();
   for (const name of MONTH_NAMES) {
     const lower = name.toLowerCase();
     if (cleaned === lower || cleaned === lower.slice(0, 3) || (lower === "september" && cleaned === "sept")) return name;
+  }
+  for (const name of SPANISH_MONTH_NAMES) {
+    if (cleaned === name.toLowerCase() || (name === "Septiembre" && cleaned === "setiembre")) return name;
   }
   throw new InputError("month '" + value.slice(0, 30) + "' is not a valid month. Use a month name such as January or October.");
 }
@@ -562,7 +567,7 @@ export const socialMediaCalendarTool: ToolDefinition = {
       },
       month: {
         type: "string",
-        description: "Target month name (e.g. January, October) or abbreviation (e.g. Jan, Oct). Defaults to next month.",
+        description: "Target month name in English (e.g. January, October), English abbreviation (e.g. Jan, Oct), or Spanish (e.g. Enero, Diciembre). Defaults to next month.",
       },
       weeks: {
         type: "number",
