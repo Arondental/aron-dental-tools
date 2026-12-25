@@ -9,6 +9,7 @@ Aron Dental Tools gives dental office managers, front-desk teams, and practice o
 - **MCP Endpoint (Streamable HTTP):** `https://tools.getaron.ai/mcp` (no authentication required)
 - **Privacy Policy:** https://getaron.ai/privacy
 - **Terms of Service:** https://getaron.ai/terms
+- **Official MCP Registry:** `ai.getaron/aron-dental-tools`
 
 ## Tools Included (17)
 
@@ -32,9 +33,57 @@ Aron Dental Tools gives dental office managers, front-desk teams, and practice o
 
 ## Connecting to AI Apps
 
+The server is hosted remotely, so there is nothing to install. Add this URL as a remote MCP server (Streamable HTTP, no authentication):
+
+```
+https://tools.getaron.ai/mcp
+```
+
 - **Claude:** Add a custom remote connector pointing to `https://tools.getaron.ai/mcp` (no authentication).
 - **ChatGPT:** Connect via the Aron Dental Tools connector or remote MCP URL `https://tools.getaron.ai/mcp`.
+- **Cursor:** Add it to `~/.cursor/mcp.json`:
+
+  ```json
+  {
+    "mcpServers": {
+      "aron-dental-tools": {
+        "url": "https://tools.getaron.ai/mcp"
+      }
+    }
+  }
+  ```
+
+- **VS Code (GitHub Copilot):** Add it to `.vscode/mcp.json`:
+
+  ```json
+  {
+    "servers": {
+      "aron-dental-tools": {
+        "type": "http",
+        "url": "https://tools.getaron.ai/mcp"
+      }
+    }
+  }
+  ```
+
+- **Claude Code:**
+
+  ```bash
+  claude mcp add --transport http aron-dental-tools https://tools.getaron.ai/mcp
+  ```
+
 - **MCP Clients / Inspectors:** Point any Streamable HTTP MCP client to `https://tools.getaron.ai/mcp`.
+
+Step-by-step setup for each app: https://getaron.ai/ai-tools
+
+## Example Prompts
+
+- "How much new-patient production is my dental office losing from 12 missed calls a week?"
+- "Make a Google review link and QR code idea for my practice."
+- "Write a front-desk phone script for after-hours emergency calls."
+- "Draft a recall reminder text message template for patients who are overdue for a cleaning."
+- "Run a dental SEO and AI-search check on my practice website."
+- "Explain CDT code D2740 in plain English for my front desk."
 
 ## Privacy & No-PHI Guarantee
 
