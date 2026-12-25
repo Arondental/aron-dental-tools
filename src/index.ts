@@ -84,6 +84,21 @@ export default {
       });
     }
 
+    if (path === "/.well-known/openai-apps-challenge") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return jsonResponse({ error: "Method Not Allowed" }, 405);
+      }
+      // Public domain-verification token for the app directory listing.
+      const token = "-ljM3HMjsS1pVPvzXg8t8G08JJ4DwXbOgTpZyXTI1kU"; // public domain-verification token, gitleaks:allow
+      return new Response(request.method === "HEAD" ? null : token, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/plain",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
     if (path === "/health") {
       return jsonResponse({
         ok: true,
