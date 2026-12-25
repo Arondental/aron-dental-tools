@@ -1,4 +1,75 @@
-import { ToolDefinition, asNumber, asString } from "../types";
+import {
+  ToolDefinition,
+  InputError,
+  requireEnum,
+  optionalEnum,
+  requireText,
+  optionalText,
+} from "../types";
+
+/** Rough rendered width of bold text, in px, at a given font size. */
+function estimateTextWidth(text: string, fontSize: number): number {
+  let units = 0;
+  for (const ch of text) {
+    if (/[iljI.,'!|:; ]/.test(ch)) units += 0.32;
+    else if (/[A-ZMW@&]/.test(ch)) units += 0.78;
+    else if (/[mw]/.test(ch)) units += 0.85;
+    else units += 0.58;
+  }
+  return units * fontSize;
+}
+
+/** Splits a name into two balanced lines at the space nearest the middle. */
+function splitTwoLines(name: string): [string, string] | null {
+  const words = name.split(/\s+/).filter(Boolean);
+  if (words.length < 2) return null;
+  let best: [string, string] | null = null;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(" ");
+    const b = words.slice(i).join(" ");
+    const diff = Math.abs(a.length - b.length);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = [a, b];
+    }
+  }
+  return best;
+}
+
+export function layoutLogoName(name: string, availableWidth: number): { lines: string[]; fontSize: number } {
+  for (let size = 30; size >= 16; size -= 1) {
+    if (estimateTextWidth(name, size) <= availableWidth) return { lines: [name], fontSize: size };
+  }
+  const split = splitTwoLines(name);
+  if (split) {
+    const longest = split[0].length >= split[1].length ? split[0] : split[1];
+    for (let size = 28; size >= 12; size -= 1) {
+      if (estimateTextWidth(longest, size) <= availableWidth) return { lines: split, fontSize: size };
+    }
+    return { lines: split, fontSize: 12 };
+  }
+  // Single long word: shrink until it fits, down to 10px.
+  let size = 16;
+  while (size > 10 && estimateTextWidth(name, size) > availableWidth) size -= 1;
+  return { lines: [name], fontSize: size };
+}
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+export function nextMonthName(now: Date = new Date()): string {
+  return MONTH_NAMES[(now.getUTCMonth() + 1) % 12];
+}
+
+function parseWeeks(v: unknown): number {
+  if (v === undefined || v === null || v === "") return 2;
+  const n = typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN;
+  if (![1, 2, 4].includes(n)) {
+    throw new InputError("weeks must be one of: 1, 2, 4.");
+  }
+  return n;
+}
+
 
 function escapeXml(text: string): string {
   return text
@@ -75,9 +146,9 @@ export const googleReviewLinkGeneratorTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const practiceName = asString(args.practice_name);
-    const city = asString(args.city);
-    const rawLink = asString(args.place_id_or_link);
+    const practiceName = requireText(args, "practice_name", 80);
+    const city = requireText(args, "city", 80);
+    const rawLink = optionalText(args, "place_id_or_link", 500);
 
     if (!practiceName || !city) {
       throw new Error("practice_name and city are required.");
@@ -105,9 +176,7 @@ export const googleReviewLinkGeneratorTool: ToolDefinition = {
       lines.push(mapsSearchUrl);
       lines.push("");
       lines.push("How to get your direct review link for free:");
-      lines.push("1. Sign in to Google Business Profile and search for your practice name on Google.");
-      lines.push("2. Click 'Ask for reviews' in your Business Profile dashboard.");
-      lines.push("3. Copy the g.page/r/.../review link (or paste your Place ID starting with ChIJ into this tool).");
+      lines.push("In your Google Business Profile, open Read reviews, choose Get more reviews, and copy that link. Or copy your Place ID from Google's Place ID Finder.");
       lines.push("");
     }
 
@@ -212,29 +281,42 @@ export const dentalLogoGeneratorTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const practiceName = asString(args.practice_name);
-    if (!practiceName) {
-      throw new Error("practice_name is required.");
-    }
-    const style = asString(args.style, "modern minimalist");
-    const colors = asString(args.colors, "blue and white");
-    const icon = asString(args.icon, "tooth");
+    const practiceName = requireText(args, "practice_name", 60);
+    const style = optionalText(args, "style", 40, "modern minimalist");
+    const colors = optionalText(args, "colors", 40, "blue and white");
+    const icon = optionalText(args, "icon", 40, "tooth");
 
     const palette = pickPalette(colors);
     const fontFamily = style.toLowerCase().includes("classic") || style.toLowerCase().includes("luxury")
       ? "Georgia, serif"
       : "system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif";
-    const safeName = escapeXml(practiceName);
     const safeSub = escapeXml(style.toUpperCase());
     const iconMarkup = renderIconSvg(icon, palette.primary, palette.accent);
     const textX = iconMarkup ? 128 : 48;
+    const layout = layoutLogoName(practiceName, 560 - textX - 32);
+
+    let nameMarkup: string;
+    let subY: number;
+    if (layout.lines.length === 1) {
+      nameMarkup =
+        '  <text x="' + textX + '" y="84" font-family="' + fontFamily + '" font-size="' + layout.fontSize + '" font-weight="700" fill="' + palette.text + '">' + escapeXml(layout.lines[0]) + "</text>";
+      subY = 110;
+    } else {
+      const lineGap = Math.round(layout.fontSize * 1.15);
+      const firstY = 76 - Math.round(lineGap / 2) + 6;
+      nameMarkup = [
+        '  <text x="' + textX + '" y="' + firstY + '" font-family="' + fontFamily + '" font-size="' + layout.fontSize + '" font-weight="700" fill="' + palette.text + '">' + escapeXml(layout.lines[0]) + "</text>",
+        '  <text x="' + textX + '" y="' + (firstY + lineGap) + '" font-family="' + fontFamily + '" font-size="' + layout.fontSize + '" font-weight="700" fill="' + palette.text + '">' + escapeXml(layout.lines[1]) + "</text>",
+      ].join("\n");
+      subY = Math.min(146, firstY + lineGap + 24);
+    }
 
     const svg = [
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 160" width="560" height="160" role="img" aria-label="' + safeName + ' logo">',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 160" width="560" height="160" role="img" aria-label="' + escapeXml(practiceName) + ' logo">',
       '  <rect width="560" height="160" rx="16" fill="' + palette.bg + '"/>',
       iconMarkup ? "  " + iconMarkup : "",
-      '  <text x="' + textX + '" y="84" font-family="' + fontFamily + '" font-size="30" font-weight="700" fill="' + palette.text + '">' + safeName + '</text>',
-      '  <text x="' + textX + '" y="110" font-family="system-ui, sans-serif" font-size="11" font-weight="600" letter-spacing="2" fill="' + palette.primary + '">' + safeSub + '</text>',
+      nameMarkup,
+      '  <text x="' + textX + '" y="' + subY + '" font-family="system-ui, sans-serif" font-size="11" font-weight="600" letter-spacing="2" fill="' + palette.primary + '">' + safeSub + "</text>",
       "</svg>",
     ].filter(Boolean).join("\n");
 
@@ -358,13 +440,19 @@ export const dentalFormsGeneratorTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const typeKey = asString(args.form_type, "intake").toLowerCase();
-    const practiceName = asString(args.practice_name);
-    if (!practiceName) throw new Error("practice_name is required.");
-    const city = asString(args.city);
-    const phone = asString(args.phone);
+    const typeKey = requireEnum(args, "form_type", [
+      "intake",
+      "medical_history",
+      "treatment_consent",
+      "hipaa_acknowledgment",
+      "financial_policy",
+      "cosmetic_consent",
+    ]);
+    const practiceName = requireText(args, "practice_name", 80);
+    const city = optionalText(args, "city", 80);
+    const phone = optionalText(args, "phone", 40);
 
-    const tpl = FORM_TEMPLATES[typeKey] || FORM_TEMPLATES.intake;
+    const tpl = FORM_TEMPLATES[typeKey];
     const headerParts = [practiceName, city, phone].filter(Boolean).join(" | ");
 
     return [
@@ -420,15 +508,16 @@ export const socialMediaCalendarTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const practiceType = asString(args.practice_type, "general dentistry");
-    const month = asString(args.month, "Next Month");
-    const weeks = asNumber(args.weeks, 2) || 2;
-    const tone = asString(args.tone, "warm and professional");
+    const practiceType = requireText(args, "practice_type", 60);
+    const month = optionalText(args, "month", 30, nextMonthName());
+    const weeks = parseWeeks(args.weeks);
+    const tone = optionalText(args, "tone", 60, "warm and professional");
+    const article = /^[aeiou]/i.test(practiceType) ? "an" : "a";
 
     const postTemplates = [
       { day: "Week 1, Mon", platform: "Instagram & Facebook", theme: "Patient Education", caption: "Quick tip from our " + practiceType + " team for " + month + ": consistent daily habits and routine checkups prevent bigger surprises later. Have a question for the doctor? Drop it in the comments." },
       { day: "Week 1, Wed", platform: "Instagram Reels / TikTok", theme: "Behind the Scenes", caption: "Ever wondered what happens during a visit at [Practice Name]? Take a 20-second tour of our office and meet the team who keeps your visits comfortable." },
-      { day: "Week 1, Fri", platform: "Google Business Profile", theme: "Appointment Availability", caption: "Looking for a " + practiceType + " appointment in " + month + "? We have new-patient and routine openings available. Book online or call [Phone Number]." },
+      { day: "Week 1, Fri", platform: "Google Business Profile", theme: "Appointment Availability", caption: "Looking for " + article + " " + practiceType + " appointment in " + month + "? We have new-patient and routine openings available. Book online or call [Phone Number]." },
       { day: "Week 2, Mon", platform: "Instagram & Facebook", theme: "Team Spotlight", caption: "Meet [Team Member Name], who helps patients feel welcome every day at [Practice Name]. Say hello at your next visit!" },
       { day: "Week 2, Wed", platform: "Facebook & Google Business", theme: "FAQ Answer", caption: "Patients often ask how often they should schedule routine " + practiceType + " checkups. Here is how our team tailors visit intervals to each patient." },
       { day: "Week 2, Fri", platform: "Instagram Carousel", theme: "Review Highlight (with consent)", caption: "Thank you to our wonderful community for trusting [Practice Name] with your care. Read more patient stories on our Google profile." },
@@ -491,9 +580,9 @@ export const dentalBusinessPlanOutlineTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const stage = asString(args.practice_stage, "startup").toLowerCase();
-    const practiceType = asString(args.practice_type, "general dental practice");
-    const goals = asString(args.goals, "steady new-patient growth, high schedule utilization, and strong patient retention");
+    const stage = requireEnum(args, "practice_stage", ["startup", "acquisition", "expansion", "growth"]);
+    const practiceType = optionalText(args, "practice_type", 60, "general dental practice");
+    const goals = optionalText(args, "goals", 300, "steady new-patient growth, high schedule utilization, and strong patient retention");
 
     const stageFocus: Record<string, string> = {
       startup: "Site selection, build-out budget, equipment financing, credentialing timeline, and pre-launch local SEO.",
@@ -506,7 +595,7 @@ export const dentalBusinessPlanOutlineTool: ToolDefinition = {
       "Dental Business Plan Outline (" + stage.toUpperCase() + ")",
       "Practice type: " + practiceType,
       "Goals: " + goals,
-      "Stage focus: " + (stageFocus[stage] || stageFocus.growth),
+      "Stage focus: " + stageFocus[stage],
       "",
       "1. Executive Summary: Mission, ownership structure, location overview, and 1-year and 3-year targets.",
       "2. Practice & Clinical Services: Core procedures, specialty positioning, technology differentiators, and fee/insurance mix.",
@@ -567,14 +656,39 @@ export const websiteTemplatesTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const raw = asString(args.practice_type).toLowerCase();
+    const TEMPLATE_TYPES = ["general", "cosmetic", "pediatric", "orthodontics", "oral-surgery", "periodontics", "endodontics", "multi-specialty"] as const;
+    const ALIASES: Record<string, string> = {
+      "general dentistry": "general",
+      "family dentistry": "general",
+      "family": "general",
+      "cosmetic dentistry": "cosmetic",
+      "pediatric dentistry": "pediatric",
+      "orthodontic": "orthodontics",
+      "orthodontist": "orthodontics",
+      "ortho": "orthodontics",
+      "oral surgery": "oral-surgery",
+      "oral surgeon": "oral-surgery",
+      "implants": "oral-surgery",
+      "periodontics": "periodontics",
+      "periodontist": "periodontics",
+      "endodontics": "endodontics",
+      "endodontist": "endodontics",
+      "multi specialty": "multi-specialty",
+      "multi-location": "multi-specialty",
+      "dso": "multi-specialty",
+    };
+    const rawInput = optionalText(args, "practice_type", 60).toLowerCase();
     let matches = TEMPLATES;
-    if (raw) {
-      const normalized = raw.replace(/\s+/g, "-");
-      const filtered = TEMPLATES.filter(
-        (t) => t.category.includes(normalized) || normalized.includes(t.category) || t.description.toLowerCase().includes(raw)
-      );
-      if (filtered.length > 0) matches = filtered;
+    let raw = "";
+    if (rawInput) {
+      const normalized = ALIASES[rawInput] || rawInput.replace(/\s+/g, "-");
+      if (!(TEMPLATE_TYPES as readonly string[]).includes(normalized)) {
+        throw new InputError(
+          "practice_type '" + rawInput.slice(0, 60) + "' is not supported. Allowed values: " + TEMPLATE_TYPES.join(", ") + ". Omit practice_type to see all templates."
+        );
+      }
+      raw = normalized;
+      matches = TEMPLATES.filter((t) => t.category === normalized);
     }
 
     return [
@@ -656,7 +770,7 @@ export const hipaaEmailChecklistTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const category = asString(args.email_category, "general").toLowerCase();
+    const category = optionalEnum(args, "email_category", ["general", "appointment_reminder", "billing", "marketing"], "general");
 
     const categoryTip: Record<string, string> = {
       appointment_reminder: "Reminder tip: Keep subject lines generic (for example, 'Upcoming visit reminder') and omit specific procedure names.",

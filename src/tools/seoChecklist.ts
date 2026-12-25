@@ -1,4 +1,4 @@
-import { ToolDefinition, asString } from "../types";
+import { ToolDefinition, optionalText } from "../types";
 
 const MAX_HTML_BYTES = 512 * 1024;
 const MAX_TEXT_BYTES = 64 * 1024;
@@ -60,7 +60,7 @@ async function fetchCappedText(
   url: string,
   maxBytes: number,
   fetchFn: typeof fetch
-): Promise<{ ok: boolean; status: number; text: string; bytes: number }> {
+): Promise<{ ok: boolean; status: number; text: string; bytes: number; contentType: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
@@ -81,9 +81,9 @@ async function fetchCappedText(
     const bytes = buf.byteLength;
     const sliced = bytes > maxBytes ? buf.slice(0, maxBytes) : buf;
     const text = new TextDecoder("utf-8").decode(sliced);
-    return { ok: res.ok, status: res.status, text, bytes };
+    return { ok: res.ok, status: res.status, text, bytes, contentType: res.headers.get("content-type") || "" };
   } catch {
-    return { ok: false, status: 0, text: "", bytes: 0 };
+    return { ok: false, status: 0, text: "", bytes: 0, contentType: "" };
   } finally {
     clearTimeout(timer);
   }
@@ -183,8 +183,8 @@ export const dentalSeoChecklistTool: ToolDefinition = {
     additionalProperties: false,
   },
   async run(args, ctx) {
-    const rawUrl = asString(args.url);
-    const city = asString(args.city);
+    const rawUrl = optionalText(args, "url", 300);
+    const city = optionalText(args, "city", 80);
 
     if (!rawUrl) {
       return buildGeneralChecklist(city);
@@ -229,7 +229,12 @@ export const dentalSeoChecklistTool: ToolDefinition = {
     const hasDentistSchema =
       /application\/ld\+json/i.test(html) &&
       /["']@type["']\s*:\s*(?:\[[^\]]*)?["'](?:Dentist|DentalClinic|LocalBusiness|MedicalBusiness)["']/i.test(html);
-    const hasLlmsTxt = llms.ok && llms.text.trim().length > 20;
+    const llmsBody = llms.text.replace(/^\uFEFF/, "").trim();
+    const hasLlmsTxt =
+      llms.ok &&
+      llmsBody.length > 0 &&
+      !/text\/html/i.test(llms.contentType) &&
+      !llmsBody.startsWith("<");
 
     const aiBots = ["OAI-SearchBot", "PerplexityBot", "Claude-SearchBot"];
     const blockedBots = robots.ok

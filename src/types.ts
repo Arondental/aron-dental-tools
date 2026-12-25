@@ -47,3 +47,107 @@ export function asString(val: unknown, fallback = ""): string {
   if (typeof val === "string") return val.trim();
   return fallback;
 }
+
+/** Thrown for invalid or missing tool inputs; surfaced as isError with the message. */
+export class InputError extends Error {}
+
+export function requireEnum(args: Record<string, unknown>, field: string, allowed: readonly string[]): string {
+  const v = args[field];
+  if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) {
+    throw new InputError(field + " is required. Allowed values: " + allowed.join(", ") + ".");
+  }
+  if (typeof v !== "string") {
+    throw new InputError(field + " must be a string. Allowed values: " + allowed.join(", ") + ".");
+  }
+  const norm = v.trim().toLowerCase();
+  if (!allowed.includes(norm)) {
+    throw new InputError(field + " '" + v.trim().slice(0, 60) + "' is not supported. Allowed values: " + allowed.join(", ") + ".");
+  }
+  return norm;
+}
+
+export function optionalEnum(
+  args: Record<string, unknown>,
+  field: string,
+  allowed: readonly string[],
+  fallback: string
+): string {
+  const v = args[field];
+  if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) return fallback;
+  if (typeof v !== "string") {
+    throw new InputError(field + " must be a string. Allowed values: " + allowed.join(", ") + ".");
+  }
+  const norm = v.trim().toLowerCase();
+  if (!allowed.includes(norm)) {
+    throw new InputError(field + " '" + v.trim().slice(0, 60) + "' is not supported. Allowed values: " + allowed.join(", ") + ".");
+  }
+  return norm;
+}
+
+export function requireText(args: Record<string, unknown>, field: string, maxLen: number): string {
+  const v = args[field];
+  if (typeof v !== "string" || v.trim() === "") {
+    throw new InputError(field + " is required.");
+  }
+  const t = v.trim();
+  if (t.length > maxLen) {
+    throw new InputError(field + " must be " + maxLen + " characters or fewer.");
+  }
+  return t;
+}
+
+/** Optional free text, capped at maxLen characters. */
+export function optionalText(args: Record<string, unknown>, field: string, maxLen: number, fallback = ""): string {
+  const v = args[field];
+  if (v === undefined || v === null) return fallback;
+  if (typeof v !== "string") {
+    throw new InputError(field + " must be a string.");
+  }
+  const t = v.trim();
+  if (t.length > maxLen) {
+    throw new InputError(field + " must be " + maxLen + " characters or fewer.");
+  }
+  return t || fallback;
+}
+
+export function requireNumberInRange(
+  args: Record<string, unknown>,
+  field: string,
+  min: number,
+  max: number
+): number {
+  const v = args[field];
+  if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) {
+    throw new InputError(field + " is required and must be a number from " + min + " to " + max.toLocaleString("en-US") + ".");
+  }
+  const n = asNumber(v);
+  if (n === null || n < min || n > max) {
+    throw new InputError(field + " must be a number from " + min + " to " + max.toLocaleString("en-US") + ".");
+  }
+  return n;
+}
+
+export function optionalNumberInRange(
+  args: Record<string, unknown>,
+  field: string,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  const v = args[field];
+  if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) return fallback;
+  const n = asNumber(v);
+  if (n === null || n < min || n > max) {
+    throw new InputError(field + " must be a number from " + min + " to " + max.toLocaleString("en-US") + ".");
+  }
+  return n;
+}
+
+/** Adds UTM tags to every https://getaron.ai link in a tool output. */
+export function tagGetaronLinks(text: string, toolName: string): string {
+  return text.replace(/https:\/\/getaron\.ai[^\s)\]"'<>]*/g, (url) => {
+    if (url.includes("utm_source=")) return url;
+    const sep = url.includes("?") ? "&" : "?";
+    return url + sep + "utm_source=aron-dental-tools&utm_medium=mcp&utm_campaign=" + encodeURIComponent(toolName);
+  });
+}

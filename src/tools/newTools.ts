@@ -1,4 +1,4 @@
-import { ToolDefinition, asString } from "../types";
+import { ToolDefinition, requireEnum, optionalEnum, requireText, optionalText } from "../types";
 
 export const patientMessageWriterTool: ToolDefinition = {
   name: "patient_message_writer",
@@ -36,9 +36,9 @@ export const patientMessageWriterTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const type = asString(args.message_type, "recall").toLowerCase();
-    const channel = asString(args.channel, "sms").toLowerCase();
-    const tone = asString(args.tone, "warm").toLowerCase();
+    const type = requireEnum(args, "message_type", ["recall", "no_show", "reactivation", "review_request", "appointment_reminder"]);
+    const channel = optionalEnum(args, "channel", ["sms", "email"], "sms");
+    const tone = optionalEnum(args, "tone", ["warm", "professional", "friendly", "concise"], "warm");
 
     const greeting =
       tone === "professional"
@@ -132,7 +132,7 @@ export const patientMessageWriterTool: ToolDefinition = {
       },
     };
 
-    const chosen = templates[type] || templates.recall;
+    const chosen = templates[type];
     const out: string[] = [
       "Dental Patient Message Template (" + type + ", " + channel.toUpperCase() + ", " + tone + " tone)",
       "",
@@ -186,8 +186,8 @@ export const frontDeskScriptGeneratorTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const scenario = asString(args.scenario, "new_patient").toLowerCase();
-    const practice = asString(args.practice_name) || "[Practice Name]";
+    const scenario = requireEnum(args, "scenario", ["new_patient", "after_hours", "insurance_question", "emergency", "cancellation_reschedule"]);
+    const practice = optionalText(args, "practice_name", 80, "[Practice Name]");
 
     const scripts: Record<string, string[]> = {
       new_patient: [
@@ -220,7 +220,7 @@ export const frontDeskScriptGeneratorTool: ToolDefinition = {
       ],
     };
 
-    const steps = scripts[scenario] || scripts.new_patient;
+    const steps = scripts[scenario];
 
     return [
       "Dental Front-Desk Phone Script (" + scenario + ")",
@@ -432,17 +432,24 @@ export const cdtInsuranceExplainerTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const raw = asString(args.query);
-    if (!raw) throw new Error("query is required (enter a CDT code or dental insurance term).");
+    const raw = requireText(args, "query", 120);
 
     const upper = raw.toUpperCase().trim();
-    const codeMatch = upper.match(/D\d{4}/);
-    const exactKey = codeMatch ? codeMatch[0] : upper;
+    const codeMatch = upper.match(/\bD\d{4}\b/);
 
-    let entry = CDT_AND_INSURANCE_GLOSSARY[exactKey];
-    if (!entry) {
+    // Match only an exact code, an exact term, or a query of 3+ characters found inside a title.
+    let entry = codeMatch ? CDT_AND_INSURANCE_GLOSSARY[codeMatch[0]] : CDT_AND_INSURANCE_GLOSSARY[upper];
+    if (!entry && !codeMatch) {
       for (const [key, val] of Object.entries(CDT_AND_INSURANCE_GLOSSARY)) {
-        if (upper.includes(key) || key.includes(upper) || val.title.toUpperCase().includes(upper)) {
+        if (val.title.toUpperCase() === upper || key === upper) {
+          entry = val;
+          break;
+        }
+      }
+    }
+    if (!entry && !codeMatch && upper.length >= 3) {
+      for (const val of Object.values(CDT_AND_INSURANCE_GLOSSARY)) {
+        if (val.title.toUpperCase().includes(upper)) {
           entry = val;
           break;
         }

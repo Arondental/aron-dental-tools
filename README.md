@@ -41,7 +41,7 @@ Aron Dental Tools gives dental office managers, front-desk teams, and practice o
 - Public tools only. No authentication, no database connection, and no access to patient records.
 - Do not enter Protected Health Information (PHI) or real patient details into any tool.
 - The HIPAA email tool provides a checklist only and does not accept pasted email text.
-- Inputs are not stored; only standard runtime error logs are kept for reliability.
+- SEO audit results for public sites are cached for 10 minutes; nothing else is kept. Only standard runtime error logs are kept for reliability.
 
 ## Development & Testing
 

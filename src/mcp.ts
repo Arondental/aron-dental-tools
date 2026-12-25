@@ -1,5 +1,5 @@
 import { ALL_TOOLS, TOOLS_BY_NAME } from "./tools";
-import { ToolContext } from "./types";
+import { ToolContext, tagGetaronLinks } from "./types";
 
 export const SERVER_INFO = {
   name: "ai.getaron/aron-dental-tools",
@@ -8,7 +8,8 @@ export const SERVER_INFO = {
   websiteUrl: "https://getaron.ai/ai-tools",
 };
 
-const SUPPORTED_PROTOCOLS = new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
+const LATEST_PROTOCOL = "2025-06-18";
+const SUPPORTED_PROTOCOLS = new Set([LATEST_PROTOCOL, "2025-03-26", "2024-11-05"]);
 
 interface JsonRpcRequest {
   jsonrpc?: string;
@@ -51,8 +52,9 @@ export async function handleJsonRpcMessage(
 
   try {
     if (msg.method === "initialize") {
-      const requested = typeof msg.params?.protocolVersion === "string" ? msg.params.protocolVersion : "2025-03-26";
-      const protocolVersion = SUPPORTED_PROTOCOLS.has(requested) ? requested : "2025-03-26";
+      const requested = typeof msg.params?.protocolVersion === "string" ? msg.params.protocolVersion : LATEST_PROTOCOL;
+      // Echo a supported version; otherwise offer the latest version this server supports.
+      const protocolVersion = SUPPORTED_PROTOCOLS.has(requested) ? requested : LATEST_PROTOCOL;
       return {
         jsonrpc: "2.0",
         id,
@@ -103,7 +105,7 @@ export async function handleJsonRpcMessage(
         : {};
 
       try {
-        const text = await tool.run(args, ctx);
+        const text = tagGetaronLinks(await tool.run(args, ctx), tool.name);
         return {
           jsonrpc: "2.0",
           id,

@@ -1,4 +1,4 @@
-import { ToolDefinition, asNumber, asString, formatUsd } from "../types";
+import { ToolDefinition, asNumber, formatUsd, requireEnum, requireNumberInRange, optionalNumberInRange } from "../types";
 
 export const missedCallCalculatorTool: ToolDefinition = {
   name: "missed_call_calculator",
@@ -18,8 +18,9 @@ export const missedCallCalculatorTool: ToolDefinition = {
     properties: {
       missed_calls_per_week: {
         type: "number",
-        description: "Number of unanswered phone calls per week (0 or more).",
+        description: "Number of unanswered phone calls per week (0 to 10,000).",
         minimum: 0,
+        maximum: 10000,
       },
       new_patient_share_pct: {
         type: "number",
@@ -29,27 +30,18 @@ export const missedCallCalculatorTool: ToolDefinition = {
       },
       new_patient_value: {
         type: "number",
-        description: "Average value of a new patient in USD (for example, first-year production from your practice software).",
+        description: "Average value of a new patient in USD, 0 to 100,000 (for example, first-year production from your practice software).",
         minimum: 0,
+        maximum: 100000,
       },
     },
     required: ["missed_calls_per_week", "new_patient_share_pct", "new_patient_value"],
     additionalProperties: false,
   },
   run(args) {
-    const missedPerWeek = asNumber(args.missed_calls_per_week);
-    const sharePct = asNumber(args.new_patient_share_pct);
-    const patientValue = asNumber(args.new_patient_value);
-
-    if (missedPerWeek === null || missedPerWeek < 0) {
-      throw new Error("missed_calls_per_week must be a number 0 or greater.");
-    }
-    if (sharePct === null || sharePct < 0 || sharePct > 100) {
-      throw new Error("new_patient_share_pct must be between 0 and 100.");
-    }
-    if (patientValue === null || patientValue < 0) {
-      throw new Error("new_patient_value must be a number 0 or greater.");
-    }
+    const missedPerWeek = requireNumberInRange(args, "missed_calls_per_week", 0, 10000);
+    const sharePct = requireNumberInRange(args, "new_patient_share_pct", 0, 100);
+    const patientValue = requireNumberInRange(args, "new_patient_value", 0, 100000);
 
     const newPatientCallsPerWeek = missedPerWeek * (sharePct / 100);
     const perWeek = newPatientCallsPerWeek * patientValue;
@@ -96,13 +88,15 @@ export const patientRecallCalculatorTool: ToolDefinition = {
     properties: {
       inactive_patients: {
         type: "number",
-        description: "Number of inactive or overdue patients in your practice software (0 or more).",
+        description: "Number of inactive or overdue patients in your practice software (0 to 1,000,000).",
         minimum: 0,
+        maximum: 1000000,
       },
       avg_patient_value: {
         type: "number",
-        description: "Average annual revenue per returning patient in USD.",
+        description: "Average annual revenue per returning patient in USD (0 to 100,000).",
         minimum: 0,
+        maximum: 100000,
       },
       reactivation_rate_pct: {
         type: "number",
@@ -115,19 +109,9 @@ export const patientRecallCalculatorTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const inactive = asNumber(args.inactive_patients);
-    const avgValue = asNumber(args.avg_patient_value);
-    const ratePct = asNumber(args.reactivation_rate_pct, 15);
-
-    if (inactive === null || inactive < 0) {
-      throw new Error("inactive_patients must be a number 0 or greater.");
-    }
-    if (avgValue === null || avgValue < 0) {
-      throw new Error("avg_patient_value must be a number 0 or greater.");
-    }
-    if (ratePct === null || ratePct < 0 || ratePct > 100) {
-      throw new Error("reactivation_rate_pct must be between 0 and 100.");
-    }
+    const inactive = requireNumberInRange(args, "inactive_patients", 0, 1000000);
+    const avgValue = requireNumberInRange(args, "avg_patient_value", 0, 100000);
+    const ratePct = optionalNumberInRange(args, "reactivation_rate_pct", 0, 100, 15);
 
     const rate = ratePct / 100;
     const annualLostRevenue = inactive * avgValue;
@@ -214,20 +198,21 @@ export const marketingBudgetCalculatorTool: ToolDefinition = {
       },
       monthly_revenue: {
         type: "number",
-        description: "Optional custom monthly practice revenue in USD. Overrides the default revenue tier for practice_size.",
+        description: "Optional custom monthly practice revenue in USD, up to 50,000,000. Overrides the default revenue tier for practice_size.",
         minimum: 0,
+        maximum: 50000000,
       },
     },
     required: ["practice_size", "goal"],
     additionalProperties: false,
   },
   run(args) {
-    const sizeKey = asString(args.practice_size, "solo").toLowerCase();
-    const goalKey = asString(args.goal, "all").toLowerCase();
-    const size = PRACTICE_SIZES[sizeKey] || PRACTICE_SIZES.solo;
-    const goal = GOALS[goalKey] || GOALS.all;
-    const customRev = asNumber(args.monthly_revenue);
-    const monthlyRevenue = customRev !== null && customRev > 0 ? customRev : size.monthlyRevenue;
+    const sizeKey = requireEnum(args, "practice_size", ["solo", "small", "medium", "large", "dso"]);
+    const goalKey = requireEnum(args, "goal", ["new-patients", "retain", "reputation", "visibility", "all"]);
+    const size = PRACTICE_SIZES[sizeKey];
+    const goal = GOALS[goalKey];
+    const customRev = optionalNumberInRange(args, "monthly_revenue", 0, 50000000, 0);
+    const monthlyRevenue = customRev > 0 ? customRev : size.monthlyRevenue;
 
     const basePercent = goalKey === "all" ? 0.07 : 0.05;
     const total = Math.round(monthlyRevenue * basePercent);

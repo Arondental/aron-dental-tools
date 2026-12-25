@@ -1,29 +1,11 @@
 import { handleJsonRpcMessage, SERVER_INFO } from "./mcp";
 import { ALL_TOOLS } from "./tools";
+import { RateLimiter, checkDurableRateLimit } from "./rateLimiter";
 
-interface RateBucket {
-  count: number;
-  resetAt: number;
-}
+export { RateLimiter };
 
-const generalBuckets = new Map<string, RateBucket>();
-const seoBuckets = new Map<string, RateBucket>();
-
-function checkRateLimit(map: Map<string, RateBucket>, key: string, limit: number, windowMs: number): boolean {
-  const now = Date.now();
-  const entry = map.get(key);
-  if (!entry || now >= entry.resetAt) {
-    map.set(key, { count: 1, resetAt: now + windowMs });
-    if (map.size > 2000) {
-      for (const [k, v] of map.entries()) {
-        if (now >= v.resetAt) map.delete(k);
-      }
-    }
-    return true;
-  }
-  if (entry.count >= limit) return false;
-  entry.count += 1;
-  return true;
+interface Env {
+  RATE_LIMITER: DurableObjectNamespace;
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -32,6 +14,20 @@ const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version",
   "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version",
 };
+
+function rateLimited(message: string, id: string | number | null, retryAfterSec: number): Response {
+  return new Response(
+    JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message } }),
+    {
+      status: 429,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Retry-After": String(retryAfterSec),
+        ...CORS_HEADERS,
+      },
+    }
+  );
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -63,7 +59,7 @@ const SERVER_MANIFEST = {
 };
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
@@ -124,16 +120,10 @@ export default {
         return jsonResponse({ error: "Method Not Allowed" }, 405);
       }
 
-      const clientIp = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "unknown";
-      if (!checkRateLimit(generalBuckets, clientIp, 60, 60_000)) {
-        return jsonResponse(
-          {
-            jsonrpc: "2.0",
-            id: null,
-            error: { code: -32000, message: "Rate limit exceeded. Please try again in a minute." },
-          },
-          429
-        );
+      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      const general = await checkDurableRateLimit(env.RATE_LIMITER, clientIp, "general");
+      if (!general.allowed) {
+        return rateLimited("Rate limit exceeded. Please try again in a minute.", null, general.retryAfterSec);
       }
 
       let payload: unknown;
@@ -160,14 +150,12 @@ export default {
           (m as { params?: { name?: string; arguments?: { url?: string } } }).params?.name === "dental_seo_checklist" &&
           (m as { params?: { arguments?: { url?: string } } }).params?.arguments?.url
         ) {
-          if (!checkRateLimit(seoBuckets, clientIp, 10, 60_000)) {
-            return jsonResponse(
-              {
-                jsonrpc: "2.0",
-                id: (m as { id?: string | number | null }).id ?? null,
-                error: { code: -32000, message: "SEO fetch rate limit exceeded. Please try again in a minute." },
-              },
-              429
+          const seo = await checkDurableRateLimit(env.RATE_LIMITER, clientIp, "seo");
+          if (!seo.allowed) {
+            return rateLimited(
+              "SEO fetch rate limit exceeded. Please try again in a minute.",
+              (m as { id?: string | number | null }).id ?? null,
+              seo.retryAfterSec
             );
           }
         }

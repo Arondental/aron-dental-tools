@@ -131,3 +131,132 @@ describe("Aron Dental Tools MCP Server", () => {
     expect(out).toContain("https://getaron.ai/dental-seo-services");
   });
 });
+
+describe("SEO review fixes", () => {
+  async function call(name: string, args: Record<string, unknown>) {
+    const res = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+      {}
+    );
+    return res?.result as { content: { text: string }[]; isError: boolean };
+  }
+
+  it("rejects invalid or missing enum and required values with allowed values", async () => {
+    const cases: [string, Record<string, unknown>, string][] = [
+      ["marketing_budget_calculator", {}, "practice_size is required"],
+      ["marketing_budget_calculator", { practice_size: "solo" }, "goal is required"],
+      ["marketing_budget_calculator", { practice_size: "solo", goal: "growth" }, "Allowed values: new-patients, retain, reputation, visibility, all"],
+      ["dental_forms_generator", { form_type: "fax", practice_name: "Sample Dental Office" }, "form_type 'fax' is not supported"],
+      ["dental_forms_generator", { practice_name: "Sample Dental Office" }, "form_type is required"],
+      ["patient_message_writer", { message_type: "birthday" }, "message_type 'birthday' is not supported"],
+      ["patient_message_writer", { message_type: "fax" }, "Allowed values: recall, no_show"],
+      ["patient_message_writer", {}, "message_type is required"],
+      ["front_desk_script_generator", { scenario: "billing" }, "scenario 'billing' is not supported"],
+      ["front_desk_script_generator", {}, "scenario is required"],
+      ["dental_business_plan_outline", { practice_stage: "retirement" }, "practice_stage 'retirement' is not supported"],
+      ["dental_business_plan_outline", {}, "practice_stage is required"],
+      ["website_templates", { practice_type: "veterinary" }, "practice_type 'veterinary' is not supported"],
+      ["social_media_calendar", { practice_type: "general dentistry", weeks: 3 }, "weeks must be one of: 1, 2, 4"],
+      ["social_media_calendar", {}, "practice_type is required"],
+    ];
+    for (const [name, args, expected] of cases) {
+      const result = await call(name, args);
+      expect(result.isError, name + " " + JSON.stringify(args)).toBe(true);
+      expect(result.content[0].text).toContain(expected);
+    }
+  });
+
+  it("caps calculator inputs at realistic maximums", async () => {
+    const a = await call("missed_call_calculator", { missed_calls_per_week: 10001, new_patient_share_pct: 30, new_patient_value: 850 });
+    expect(a.isError).toBe(true);
+    const b = await call("patient_recall_calculator", { inactive_patients: 10, avg_patient_value: 100001 });
+    expect(b.isError).toBe(true);
+    const c = await call("marketing_budget_calculator", { practice_size: "solo", goal: "all", monthly_revenue: 50000001 });
+    expect(c.isError).toBe(true);
+  });
+
+  it("uses the 7 percent model only for goal all", async () => {
+    const all = await call("marketing_budget_calculator", { practice_size: "solo", goal: "all" });
+    expect(all.content[0].text).toContain("7% of monthly revenue");
+    expect(all.content[0].text).toContain("All of the Above");
+    const np = await call("marketing_budget_calculator", { practice_size: "solo", goal: "new-patients" });
+    expect(np.content[0].text).toContain("5% of monthly revenue");
+  });
+
+  it("does not match short CDT queries like 'a'", async () => {
+    const r = await call("cdt_insurance_explainer", { query: "a" });
+    expect(r.isError).toBe(false);
+    expect(r.content[0].text).not.toContain("D0120");
+    expect(r.content[0].text).toContain("not in the quick-reference glossary");
+    const code = await call("cdt_insurance_explainer", { query: "D1110" });
+    expect(code.content[0].text).toContain("D1110: Prophylaxis, Adult");
+    const term = await call("cdt_insurance_explainer", { query: "deductible" });
+    expect(term.content[0].text).toContain("Deductible");
+  });
+
+  it("matches the review link page steps", async () => {
+    const r = await call("google_review_link_generator", { practice_name: "Sample Dental Office", city: "Austin" });
+    expect(r.content[0].text).toContain(
+      "In your Google Business Profile, open Read reviews, choose Get more reviews, and copy that link. Or copy your Place ID from Google's Place ID Finder."
+    );
+  });
+
+  it("fixes social calendar grammar and next month name", async () => {
+    const r = await call("social_media_calendar", { practice_type: "orthodontics", weeks: 1 });
+    const text = r.content[0].text;
+    expect(text).toContain("Looking for an orthodontics appointment");
+    expect(text).not.toContain("Next Month");
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const next = months[(new Date().getUTCMonth() + 1) % 12];
+    expect(text).toContain("Dental Social Media Calendar (" + next + ")");
+    const four = await call("social_media_calendar", { practice_type: "general dentistry", weeks: 4 });
+    expect(four.content[0].text).toContain("Week 4, Fri");
+  });
+
+  it("fits long logo names by shrinking or wrapping", async () => {
+    const longName = "Sample Family and Cosmetic Dental Care Center";
+    const r = await call("dental_logo_generator", { practice_name: longName });
+    expect(r.isError).toBe(false);
+    const text = r.content[0].text;
+    expect(text).toContain("Sample Family and Cosmetic");
+    const nameLines = [...text.matchAll(/font-weight="700"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+    expect(nameLines.join(" ")).toContain("Springfield".slice(0, 0) + "Center");
+    expect(nameLines.length).toBe(2);
+    const tooLong = await call("dental_logo_generator", { practice_name: "X".repeat(61) });
+    expect(tooLong.isError).toBe(true);
+  });
+
+  it("does not count an HTML llms.txt response as found", async () => {
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      const u = String(input);
+      if (u.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /\n", { status: 200, headers: { "content-type": "text/plain" } });
+      if (u.endsWith("/llms.txt")) {
+        return new Response("<!doctype html><html><body>Page not found but status 200</body></html>", {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      }
+      return new Response("<html><head><title>Example Dental Office in Austin Texas</title></head><body><h1>Dentist</h1></body></html>", {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+    }) as typeof fetch;
+    const out = await TOOLS_BY_NAME.dental_seo_checklist.run({ url: "https://exampledental.com" }, { fetchFn: mockFetch, cache: null });
+    expect(out).toContain("/llms.txt: Not found");
+    expect(out).toContain("Publish an /llms.txt file");
+  });
+
+  it("adds UTM tags to getaron.ai links and negotiates newer protocols to 2025-06-18", async () => {
+    const r = await call("about_aron", {});
+    expect(r.content[0].text).toContain("utm_source=aron-dental-tools&utm_medium=mcp&utm_campaign=about_aron");
+    const links = r.content[0].text.match(/https:\/\/getaron\.ai[^\s]*/g) || [];
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link).toContain("utm_campaign=about_aron");
+
+    const init = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 9, method: "initialize", params: { protocolVersion: "2025-11-25" } },
+      {}
+    );
+    expect((init?.result as { protocolVersion: string }).protocolVersion).toBe("2025-06-18");
+  });
+});
