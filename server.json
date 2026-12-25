@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
+  "name": "ai.getaron/aron-dental-tools",
+  "title": "Aron Dental Tools",
+  "description": "Free front-desk tools for dental offices: calculators, scripts, review links and SEO checks.",
+  "version": "1.0.0",
+  "websiteUrl": "https://getaron.ai/ai-tools",
+  "repository": {
+    "url": "https://github.com/Arondental/aron-dental-tools",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://tools.getaron.ai/mcp"
+    }
+  ]
+}
