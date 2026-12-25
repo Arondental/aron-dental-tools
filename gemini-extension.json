@@ -1,0 +1,10 @@
+{
+  "name": "aron-dental-tools",
+  "version": "1.0.0",
+  "description": "Free front-desk tools for dental offices: calculators, scripts, review links and SEO checks.",
+  "mcpServers": {
+    "aron-dental-tools": {
+      "httpUrl": "https://tools.getaron.ai/mcp"
+    }
+  }
+}

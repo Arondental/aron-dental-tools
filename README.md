@@ -73,6 +73,11 @@ https://tools.getaron.ai/mcp
   ```
 
 - **MCP Clients / Inspectors:** Point any Streamable HTTP MCP client to `https://tools.getaron.ai/mcp`.
+- **Gemini CLI:** Install the extension from this repository:
+
+  ```bash
+  gemini extensions install https://github.com/Arondental/aron-dental-tools
+  ```
 
 Step-by-step setup for each app: https://getaron.ai/ai-tools
 
