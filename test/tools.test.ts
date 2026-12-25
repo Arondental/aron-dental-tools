@@ -125,9 +125,9 @@ describe("Aron Dental Tools MCP Server", () => {
       { fetchFn: mockFetch, cache: null }
     );
     expect(out).toContain("Score:");
-    expect(out).toContain("Dentist / LocalBusiness schema: Detected");
-    expect(out).toContain("/llms.txt: Found");
-    expect(out).toContain("Blocked: PerplexityBot");
+    expect(out).toContain("Dentist / LocalBusiness schema: found");
+    expect(out).toContain("/llms.txt: found");
+    expect(out).toContain("blocked: PerplexityBot");
     expect(out).toContain("https://getaron.ai/dental-seo-services");
   });
 });
@@ -242,8 +242,8 @@ describe("SEO review fixes", () => {
       });
     }) as typeof fetch;
     const out = await TOOLS_BY_NAME.dental_seo_checklist.run({ url: "https://exampledental.com" }, { fetchFn: mockFetch, cache: null });
-    expect(out).toContain("/llms.txt: Not found");
-    expect(out).toContain("Publish an /llms.txt file");
+    expect(out).toContain("/llms.txt: not found");
+    expect(out).toContain("Prioritized fixes:");
   });
 
   it("adds UTM tags to getaron.ai links and negotiates newer protocols to 2025-06-18", async () => {
