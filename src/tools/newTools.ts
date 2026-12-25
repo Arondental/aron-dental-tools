@@ -160,7 +160,7 @@ export const frontDeskScriptGeneratorTool: ToolDefinition = {
   name: "front_desk_script_generator",
   title: "Dental Front-Desk Phone Script Generator",
   description:
-    "Creates structured front-desk phone scripts for dental offices covering new patients, after-hours calls, insurance questions, emergencies, and cancellations.",
+    "Creates structured front-desk phone scripts for dental offices covering new patients, after-hours calls, insurance questions, billing questions or patients upset about a bill, emergencies, and cancellations.",
   pageUrl: "https://getaron.ai/tools",
   annotations: {
     title: "Dental Front-Desk Phone Script Generator",
@@ -174,7 +174,7 @@ export const frontDeskScriptGeneratorTool: ToolDefinition = {
     properties: {
       scenario: {
         type: "string",
-        enum: ["new_patient", "after_hours", "insurance_question", "emergency", "cancellation_reschedule"],
+        enum: ["new_patient", "after_hours", "insurance_question", "billing_question", "emergency", "cancellation_reschedule"],
         description: "Front-desk call scenario.",
       },
       practice_name: {
@@ -186,7 +186,7 @@ export const frontDeskScriptGeneratorTool: ToolDefinition = {
     additionalProperties: false,
   },
   run(args) {
-    const scenario = requireEnum(args, "scenario", ["new_patient", "after_hours", "insurance_question", "emergency", "cancellation_reschedule"]);
+    const scenario = requireEnum(args, "scenario", ["new_patient", "after_hours", "insurance_question", "billing_question", "emergency", "cancellation_reschedule"]);
     const practice = optionalText(args, "practice_name", 80, "[Practice Name]");
 
     const scripts: Record<string, string[]> = {
@@ -206,6 +206,13 @@ export const frontDeskScriptGeneratorTool: ToolDefinition = {
         "Greeting & reassurance: 'Great question! We work with most major PPO dental plans and file claims on your behalf as a courtesy.'",
         "Clarify without guessing coverage: 'Every employer plan has different benefits, so I would be happy to verify your exact coverage before your visit so there are no surprises.'",
         "Pivot to booking: 'What is the name of your dental plan? Let's also reserve a convenient appointment slot for you while we verify your benefits. Would [Day 1] or [Day 2] work better?'",
+      ],
+      billing_question: [
+        "Listen and acknowledge: 'Thank you for calling " + practice + ", [Caller Name]. I understand a bill can be confusing or frustrating, and I am sorry for the trouble. Let me pull up your account so we can go through it together.'",
+        "Explain the charges clearly: Walk through each line on the statement in plain language, such as the treatment provided, what insurance paid or is expected to pay, any adjustments, and the remaining patient balance. Do not guess amounts; if something is unclear, say you will check and follow up.",
+        "Handle an upset caller calmly: 'I hear you, and I want to make sure this is right. Let me review the details with our billing team and call you back by [Day/Time] with a clear answer.' Stay calm, avoid arguing, and never discuss another patient's account.",
+        "Offer solutions: Explain accepted payment methods and any payment plan options the office offers, and mention that a detailed statement can be sent securely if helpful.",
+        "Close with a next step: 'To recap, I will [next step] and follow up with you by [Day/Time]. Is there anything else I can help you with today?'",
       ],
       emergency: [
         "Calm, empathetic opening: 'I am so sorry you are dealing with that, [Caller Name]. Let's get you taken care of as quickly as possible.'",
@@ -411,7 +418,7 @@ export const cdtInsuranceExplainerTool: ToolDefinition = {
   name: "cdt_insurance_explainer",
   title: "CDT Code & Dental Insurance Explainer",
   description:
-    "Explains common dental CDT procedure codes and dental insurance terms in plain English for front-desk staff (informational only, not billing or clinical advice).",
+    "Explains any CDT dental procedure code, such as D1110 (adult cleaning) or D2740 (porcelain crown), and how dental insurance typically covers it, plus common dental insurance terms, in plain English for front-desk staff (informational only, not billing or clinical advice).",
   pageUrl: "https://getaron.ai/tools",
   annotations: {
     title: "CDT Code & Dental Insurance Explainer",

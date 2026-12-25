@@ -61,6 +61,16 @@ export function nextMonthName(now: Date = new Date()): string {
   return MONTH_NAMES[(now.getUTCMonth() + 1) % 12];
 }
 
+/** Accepts a month name or common abbreviation (optionally with a year) and returns the full month name. */
+function normalizeMonth(value: string): string {
+  const cleaned = value.trim().replace(/[,]?\s+\d{4}$/, "").replace(/\.$/, "").trim().toLowerCase();
+  for (const name of MONTH_NAMES) {
+    const lower = name.toLowerCase();
+    if (cleaned === lower || cleaned === lower.slice(0, 3) || (lower === "september" && cleaned === "sept")) return name;
+  }
+  throw new InputError("month '" + value.slice(0, 30) + "' is not a valid month. Use a month name such as January or October.");
+}
+
 function parseWeeks(v: unknown): number {
   if (v === undefined || v === null || v === "") return 2;
   const n = typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN;
@@ -170,6 +180,14 @@ export const googleReviewLinkGeneratorTool: ToolDefinition = {
         lines.push("Detected Place ID: " + parsed.placeId);
       }
       lines.push("");
+    } else if (rawLink) {
+      lines.push("The Place ID or link you gave looks invalid: no Google Place ID (Place IDs usually start with ChIJ) or g.page review link was detected in it.");
+      lines.push("Google Maps search link to locate your listing:");
+      lines.push(mapsSearchUrl);
+      lines.push("");
+      lines.push("How to get your direct review link for free:");
+      lines.push("In your Google Business Profile, open Read reviews, choose Get more reviews, and copy that link. Or copy your Place ID from Google's Place ID Finder.");
+      lines.push("");
     } else {
       lines.push("No Place ID or g.page review link was provided (or detected in the pasted link).");
       lines.push("Google Maps search link to locate your listing:");
@@ -244,6 +262,51 @@ function renderIconSvg(icon: string, primary: string, accent: string): string {
   ].join("");
 }
 
+const LOGO_STYLES: Record<string, string[]> = {
+  "modern minimalist": ["modern minimalist", "modern", "minimalist", "minimal", "clean"],
+  "classic elegant": ["classic elegant", "classic", "elegant", "traditional"],
+  "playful pediatric": ["playful pediatric", "playful", "pediatric", "fun", "kid friendly", "kids"],
+  "luxury cosmetic": ["luxury cosmetic", "luxury", "cosmetic", "premium"],
+  "bold professional": ["bold professional", "bold", "professional"],
+};
+
+const LOGO_COLORS: Record<string, string[]> = {
+  "blue and white": ["blue and white", "blue", "white", "light blue", "sky blue"],
+  "teal and green": ["teal and green", "teal", "green", "mint"],
+  "navy and gold": ["navy and gold", "navy", "gold"],
+  "purple and lavender": ["purple and lavender", "purple", "lavender"],
+  "coral and warm": ["coral and warm", "coral", "warm", "orange", "peach"],
+  "black and white": ["black and white", "black", "sleek", "monochrome", "gray", "grey"],
+};
+
+const LOGO_ICONS: Record<string, string[]> = {
+  tooth: ["tooth", "teeth"],
+  smile: ["smile", "smiley"],
+  shield: ["shield", "cross", "shield with cross"],
+  abstract: ["abstract", "circles", "shapes"],
+  none: ["none", "no icon", "text only"],
+};
+
+function normalizeLogoChoice(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** Resolves a logo option to a supported choice, or throws listing the allowed values. */
+function resolveLogoChoice(field: string, value: string, choices: Record<string, string[]>): string {
+  const norm = normalizeLogoChoice(value);
+  for (const [canonical, aliases] of Object.entries(choices)) {
+    if (aliases.includes(norm)) return canonical;
+  }
+  // Fall back to keyword matching for short phrases such as "soft teal palette".
+  const words = new Set(norm.split(" "));
+  for (const [canonical, aliases] of Object.entries(choices)) {
+    if (aliases.some((a) => !a.includes(" ") && words.has(a))) return canonical;
+  }
+  throw new InputError(
+    field + " '" + value.slice(0, 60) + "' is not supported. Allowed values: " + Object.keys(choices).join(", ") + "."
+  );
+}
+
 export const dentalLogoGeneratorTool: ToolDefinition = {
   name: "dental_logo_generator",
   title: "Dental Logo Generator",
@@ -266,15 +329,18 @@ export const dentalLogoGeneratorTool: ToolDefinition = {
       },
       style: {
         type: "string",
-        description: "Design style (for example: modern minimalist, classic elegant, playful pediatric, luxury cosmetic, bold professional).",
+        description: "Design style: modern minimalist (default), classic elegant, playful pediatric, luxury cosmetic, or bold professional.",
+        enum: ["modern minimalist", "classic elegant", "playful pediatric", "luxury cosmetic", "bold professional"],
       },
       colors: {
         type: "string",
-        description: "Color scheme (for example: blue and white, teal and green, navy and gold, purple and lavender, coral and warm, black and white).",
+        description: "Color scheme: blue and white (default), teal and green, navy and gold, purple and lavender, coral and warm, or black and white.",
+        enum: ["blue and white", "teal and green", "navy and gold", "purple and lavender", "coral and warm", "black and white"],
       },
       icon: {
         type: "string",
-        description: "Icon preference (tooth, smile, shield, abstract, or none).",
+        description: "Icon preference: tooth (default), smile, shield, abstract, or none.",
+        enum: ["tooth", "smile", "shield", "abstract", "none"],
       },
     },
     required: ["practice_name"],
@@ -282,15 +348,19 @@ export const dentalLogoGeneratorTool: ToolDefinition = {
   },
   run(args) {
     const practiceName = requireText(args, "practice_name", 60);
-    const style = optionalText(args, "style", 40, "modern minimalist");
-    const colors = optionalText(args, "colors", 40, "blue and white");
-    const icon = optionalText(args, "icon", 40, "tooth");
+    const styleInput = optionalText(args, "style", 40, "modern minimalist");
+    const colorsInput = optionalText(args, "colors", 40, "blue and white");
+    const iconInput = optionalText(args, "icon", 40, "tooth");
+    const style = resolveLogoChoice("style", styleInput, LOGO_STYLES);
+    const colors = resolveLogoChoice("colors", colorsInput, LOGO_COLORS);
+    const icon = resolveLogoChoice("icon", iconInput, LOGO_ICONS);
 
     const palette = pickPalette(colors);
     const fontFamily = style.toLowerCase().includes("classic") || style.toLowerCase().includes("luxury")
       ? "Georgia, serif"
       : "system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif";
-    const safeSub = escapeXml(style.toUpperCase());
+    // The small line under the practice name is a fixed descriptor, never the style name.
+    const safeSub = "DENTAL CARE";
     const iconMarkup = renderIconSvg(icon, palette.primary, palette.accent);
     const textX = iconMarkup ? 128 : 48;
     const layout = layoutLogoName(practiceName, 560 - textX - 32);
@@ -492,7 +562,7 @@ export const socialMediaCalendarTool: ToolDefinition = {
       },
       month: {
         type: "string",
-        description: "Target month (e.g. January, October). Defaults to Next Month.",
+        description: "Target month name (e.g. January, October) or abbreviation (e.g. Jan, Oct). Defaults to next month.",
       },
       weeks: {
         type: "number",
@@ -509,7 +579,7 @@ export const socialMediaCalendarTool: ToolDefinition = {
   },
   run(args) {
     const practiceType = requireText(args, "practice_type", 60);
-    const month = optionalText(args, "month", 30, nextMonthName());
+    const month = normalizeMonth(optionalText(args, "month", 30, nextMonthName()));
     const weeks = parseWeeks(args.weeks);
     const tone = optionalText(args, "tone", 60, "warm and professional");
     const article = /^[aeiou]/i.test(practiceType) ? "an" : "a";
@@ -534,7 +604,7 @@ export const socialMediaCalendarTool: ToolDefinition = {
 
     return [
       "Dental Social Media Calendar (" + month + ")",
-      "Practice type: " + practiceType + " | Tone: " + tone + " | Length: " + weeks + " week(s)",
+      "Practice type: " + practiceType + " | Tone: " + tone + " | Length: " + weeks + (weeks === 1 ? " week" : " weeks"),
       "",
       ...selected.map((p) => "- " + p.day + " (" + p.platform + ") [" + p.theme + "]: " + p.caption),
       "",

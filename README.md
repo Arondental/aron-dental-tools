@@ -26,8 +26,8 @@ Aron Dental Tools gives dental office managers, front-desk teams, and practice o
 11. `hipaa_email_checklist` - Practical checklist for spotting PHI in office emails (never accepts pasted email text).
 12. `practice_scorecard_info` - Overview of Aron's free local competitor Dental Practice Scorecard.
 13. `patient_message_writer` - Reusable SMS and email templates with safe placeholders (recall, no-show, reactivation, review request, reminders).
-14. `front_desk_script_generator` - Dental front-desk phone scripts for new patients, after-hours, insurance, emergencies, and cancellations.
-15. `cdt_insurance_explainer` - Plain-English front-desk guide to common CDT codes and dental insurance terms.
+14. `front_desk_script_generator` - Dental front-desk phone scripts for new patients, after-hours, insurance, billing questions, emergencies, and cancellations.
+15. `cdt_insurance_explainer` - Plain-English front-desk guide to any CDT dental procedure code, typical insurance coverage, and dental insurance terms.
 16. `dental_seo_checklist` - Live public homepage, robots.txt, and llms.txt audit for dental SEO and AI search crawlers (or general checklist).
 17. `about_aron` - Official company profile for Aron Dental AI.
 

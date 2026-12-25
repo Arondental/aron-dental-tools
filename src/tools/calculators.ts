@@ -1,4 +1,4 @@
-import { ToolDefinition, asNumber, formatUsd, requireEnum, requireNumberInRange, optionalNumberInRange } from "../types";
+import { ToolDefinition, InputError, formatUsd, formatUsdInput, formatInputNumber, requireEnum, requireNumberInRange, optionalNumberInRange } from "../types";
 
 export const missedCallCalculatorTool: ToolDefinition = {
   name: "missed_call_calculator",
@@ -52,9 +52,9 @@ export const missedCallCalculatorTool: ToolDefinition = {
       "Dental Missed-Call Estimate",
       "",
       "Inputs used (no built-in averages):",
-      "- Missed calls per week: " + missedPerWeek,
-      "- New-patient share: " + sharePct + "%",
-      "- Average new-patient value: " + formatUsd(patientValue),
+      "- Missed calls per week: " + formatInputNumber(missedPerWeek),
+      "- New-patient share: " + formatInputNumber(sharePct) + "%",
+      "- Average new-patient value: " + formatUsdInput(patientValue),
       "",
       "Results:",
       "- Missed new-patient calls per week: " + newPatientCallsPerWeek.toFixed(1),
@@ -122,9 +122,9 @@ export const patientRecallCalculatorTool: ToolDefinition = {
       "Dental Patient Recall Estimate",
       "",
       "Inputs:",
-      "- Inactive patients: " + Math.round(inactive).toLocaleString("en-US"),
-      "- Average annual patient value: " + formatUsd(avgValue),
-      "- Assumed reactivation rate: " + ratePct + "%",
+      "- Inactive patients: " + formatInputNumber(inactive),
+      "- Average annual patient value: " + formatUsdInput(avgValue),
+      "- Assumed reactivation rate: " + formatInputNumber(ratePct) + "%",
       "",
       "Results:",
       "- Annual revenue left on the table: " + formatUsd(annualLostRevenue),
@@ -198,7 +198,7 @@ export const marketingBudgetCalculatorTool: ToolDefinition = {
       },
       monthly_revenue: {
         type: "number",
-        description: "Optional custom monthly practice revenue in USD, up to 50,000,000. Overrides the default revenue tier for practice_size.",
+        description: "Optional custom monthly practice revenue in USD, greater than 0 and up to 50,000,000. Overrides the default revenue tier for practice_size.",
         minimum: 0,
         maximum: 50000000,
       },
@@ -211,7 +211,16 @@ export const marketingBudgetCalculatorTool: ToolDefinition = {
     const goalKey = requireEnum(args, "goal", ["new-patients", "retain", "reputation", "visibility", "all"]);
     const size = PRACTICE_SIZES[sizeKey];
     const goal = GOALS[goalKey];
+    const revenueGiven =
+      args.monthly_revenue !== undefined &&
+      args.monthly_revenue !== null &&
+      !(typeof args.monthly_revenue === "string" && args.monthly_revenue.trim() === "");
     const customRev = optionalNumberInRange(args, "monthly_revenue", 0, 50000000, 0);
+    if (revenueGiven && customRev === 0) {
+      throw new InputError(
+        "monthly_revenue must be greater than 0. Omit monthly_revenue to use the default revenue for " + sizeKey + " (" + formatUsd(size.monthlyRevenue) + ")."
+      );
+    }
     const monthlyRevenue = customRev > 0 ? customRev : size.monthlyRevenue;
 
     const basePercent = goalKey === "all" ? 0.07 : 0.05;
