@@ -687,24 +687,218 @@ export const dentalBusinessPlanOutlineTool: ToolDefinition = {
   },
 };
 
-const TEMPLATES = [
-  { name: "Modern Minimal", category: "general", description: "Clean lines, generous whitespace, and bold typography for contemporary practices." },
-  { name: "Warm & Welcoming", category: "general", description: "Soft earth tones and friendly layouts ideal for family and community practices." },
-  { name: "Clinical Professional", category: "general", description: "Structured layouts, clinical blues, and trust-building elements for multi-doctor offices." },
-  { name: "Nature Wellness", category: "general", description: "Organic, calming design for holistic and wellness-focused dental practices." },
-  { name: "RapidCare Emergency", category: "general", description: "Urgency-driven emergency dental template with walk-in messaging and instant booking." },
-  { name: "Premium Practice", category: "cosmetic", description: "Dark accents, gold touches, and refined aesthetics for cosmetic and implant practices." },
-  { name: "Pediatric Fun", category: "pediatric", description: "Playful colors and kid-friendly layout designed to welcome families." },
-  { name: "Tiny Teeth Pediatric", category: "pediatric", description: "Conversion-focused pediatric template with hero intake form and parent trust signals." },
-  { name: "Clear & Confident", category: "orthodontics", description: "Aspirational orthodontic design highlighting clear aligners, braces, and smile results." },
-  { name: "Bold & Youthful", category: "orthodontics", description: "Energetic orthodontic template tailored for teen and family practices." },
-  { name: "ClearPath Ortho", category: "orthodontics", description: "Conversion-focused orthodontic template with free assessment CTA and smile gallery." },
-  { name: "Summit Surgical", category: "oral-surgery", description: "Authoritative, referral-focused design highlighting surgeon credentials." },
-  { name: "Prestige Implant Center", category: "oral-surgery", description: "High-converting implant and oral surgery template with consult CTA and gallery." },
-  { name: "Gum Health Experts", category: "periodontics", description: "Clean clinical design emphasizing periodontal therapy and implant care." },
-  { name: "Root Canal Experts", category: "endodontics", description: "Reassuring endodontic design addressing patient comfort and modern diagnostics." },
-  { name: "Multi-Location Network", category: "multi-specialty", description: "Template built for DSOs and multi-location groups with location finder and careers." },
-  { name: "Apex Dental Group", category: "multi-specialty", description: "Multi-location practice template with unified branding and cross-location booking." },
+/**
+ * "deeplink" prints per-template links (/tools/dental-website-templates?template=<id>).
+ * Only use it once the gallery opens ?template=<id>. "gallery" prints the fallback wording.
+ */
+export const TEMPLATE_LINK_MODE: "deeplink" | "gallery" = "deeplink";
+
+const NOT_A_DOWNLOAD_LINE =
+  "These are not downloadable HTML, WordPress, Squarespace or Wix files. Each template is an Aron-hosted design: you pick one, and Aron builds and hosts it, with online booking, as the custom website included with any Aron plan.";
+
+function conversionFeatures(blocks: string[]): string[] {
+  const has = (t: string) => blocks.includes(t);
+  const out: string[] = [];
+  if (has("announcement-bar")) out.push("offer or announcement bar at the top");
+  if (has("reviews-bar") || has("reviews-badge")) out.push("Google reviews bar");
+  if (has("hero-form")) out.push("appointment request form in the hero");
+  if (has("hero")) out.push("hero with a booking button");
+  if (has("trust-badges")) out.push("trust badges");
+  if (has("team-grid")) out.push("team section");
+  if (has("gallery")) out.push("smile or before and after gallery");
+  if (has("hours")) out.push("office hours section");
+  if (has("patient-forms")) out.push("online patient forms section");
+  if (has("chatbot-widget")) out.push("website chat");
+  if (has("booking-widget")) out.push("booking across locations");
+  if (has("faq")) out.push("FAQ section");
+  if (has("cta-banner")) out.push("closing call-to-action banner");
+  out.push("click-to-call phone button and booking button in the header", "mobile responsive layout");
+  return out;
+}
+
+
+interface TemplateInfo {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  headingFont: string;
+  layout: string;
+  bestFor: string;
+  blocks: string[];
+}
+
+const TEMPLATES: TemplateInfo[] = [
+  {
+    id: "modern-minimal",
+    name: "Modern Minimal",
+    category: "general",
+    description: "Clean lines, generous whitespace, and bold typography. Perfect for practices that want a sleek, contemporary look.",
+    headingFont: "Inter",
+    layout: "announcement bar, reviews bar, hero, trust badges, services grid, about split, reviews badge, testimonials, CTA banner, FAQ",
+    bestFor: "modern general or family practices that want a clean, contemporary look.",
+    blocks: ["announcement-bar", "reviews-bar", "hero", "trust-badges", "services-grid", "about-split", "reviews-badge", "testimonials", "cta-banner", "faq"],
+  },
+  {
+    id: "warm-welcome",
+    name: "Warm & Welcoming",
+    category: "general",
+    description: "Soft earth tones, rounded corners, and friendly imagery. Ideal for family and community-focused practices.",
+    headingFont: "Georgia",
+    layout: "announcement bar, reviews bar, hero with request form, about split, services grid, team grid, testimonials, hours, CTA banner",
+    bestFor: "family and community practices that want a friendly first impression and a request form on the first screen.",
+    blocks: ["announcement-bar", "reviews-bar", "hero-form", "about-split", "services-grid", "team-grid", "testimonials", "hours", "cta-banner"],
+  },
+  {
+    id: "premium-practice",
+    name: "Premium Practice",
+    category: "cosmetic",
+    description: "Dark accents, gold touches, and luxury aesthetics. Built for high-end cosmetic and implant practices.",
+    headingFont: "Playfair Display",
+    layout: "announcement bar, reviews bar, hero, trust badges, services grid, about split, testimonials, smile gallery, CTA banner",
+    bestFor: "cosmetic and implant practices selling higher-value treatment.",
+    blocks: ["announcement-bar", "reviews-bar", "hero", "trust-badges", "services-grid", "about-split", "testimonials", "gallery", "cta-banner"],
+  },
+  {
+    id: "pediatric-fun",
+    name: "Pediatric Fun",
+    category: "pediatric",
+    description: "Playful colors, friendly illustrations, and kid-approved design. Makes little patients feel right at home.",
+    headingFont: "Nunito",
+    layout: "hero, trust badges, services grid, about split, testimonials, CTA banner, parent FAQ",
+    bestFor: "pediatric practices that want a playful, kid-friendly feel.",
+    blocks: ["hero", "trust-badges", "services-grid", "about-split", "testimonials", "cta-banner", "faq"],
+  },
+  {
+    id: "clinical-professional",
+    name: "Clinical Professional",
+    category: "general",
+    description: "Structured layouts, clinical blues, and trust-building elements. Great for specialists and multi-doctor offices.",
+    headingFont: "Merriweather",
+    layout: "hero, trust badges, services grid, team grid, about split, testimonials, contact info, CTA banner",
+    bestFor: "multi-doctor and multi-specialty offices, including referral-based practices.",
+    blocks: ["hero", "trust-badges", "services-grid", "team-grid", "about-split", "testimonials", "contact-info", "cta-banner"],
+  },
+  {
+    id: "ortho-clear",
+    name: "Clear & Confident",
+    category: "orthodontics",
+    description: "Clean, aspirational design for orthodontic practices. Highlights Invisalign, braces, and smile transformations.",
+    headingFont: "Poppins",
+    layout: "hero, trust badges, services grid, about split, testimonials, FAQ, CTA banner",
+    bestFor: "orthodontic practices focused on Invisalign, braces and smile results.",
+    blocks: ["hero", "trust-badges", "services-grid", "about-split", "testimonials", "faq", "cta-banner"],
+  },
+  {
+    id: "ortho-bold",
+    name: "Bold & Youthful",
+    category: "orthodontics",
+    description: "Energetic, Gen-Z-friendly orthodontic template with bold colors and playful copy. Great for teen-focused practices.",
+    headingFont: "Space Grotesk",
+    layout: "hero, trust badges, services grid, about split, testimonials, CTA banner",
+    bestFor: "teen and young adult orthodontic practices.",
+    blocks: ["hero", "trust-badges", "services-grid", "about-split", "testimonials", "cta-banner"],
+  },
+  {
+    id: "oral-surgery",
+    name: "Summit Surgical",
+    category: "oral-surgery",
+    description: "Authoritative, trust-building design for oral surgery practices. Referral-focused with surgeon credentials front and center.",
+    headingFont: "Merriweather",
+    layout: "hero, trust badges, services grid, about split, team grid, testimonials, CTA banner, FAQ",
+    bestFor: "oral surgery practices that rely on referrals and surgeon credentials.",
+    blocks: ["hero", "trust-badges", "services-grid", "about-split", "team-grid", "testimonials", "cta-banner", "faq"],
+  },
+  {
+    id: "perio-specialist",
+    name: "Gum Health Experts",
+    category: "periodontics",
+    description: "Clean, clinical design for periodontal practices. Emphasizes laser therapy, implants, and gum disease treatment.",
+    headingFont: "DM Sans",
+    layout: "hero, trust badges, services grid, about split, testimonials, CTA banner",
+    bestFor: "periodontal practices focused on gum therapy and implants.",
+    blocks: ["hero", "trust-badges", "services-grid", "about-split", "testimonials", "cta-banner"],
+  },
+  {
+    id: "endo-specialist",
+    name: "Root Canal Experts",
+    category: "endodontics",
+    description: "Professional, reassuring design for endodontic practices. Addresses patient anxiety while showcasing advanced technology.",
+    headingFont: "Libre Baskerville",
+    layout: "hero, trust badges, services grid, about split, testimonials, CTA banner",
+    bestFor: "endodontic practices that need to reassure anxious patients.",
+    blocks: ["hero", "trust-badges", "services-grid", "about-split", "testimonials", "cta-banner"],
+  },
+  {
+    id: "wellness-holistic",
+    name: "Nature Wellness",
+    category: "general",
+    description: "Organic, calming design for holistic and biological dentistry practices. Earthy tones and wellness-focused messaging.",
+    headingFont: "Cormorant Garamond",
+    layout: "hero, trust badges, services grid, about split, testimonials, CTA banner",
+    bestFor: "holistic and wellness-focused dental practices.",
+    blocks: ["hero", "trust-badges", "services-grid", "about-split", "testimonials", "cta-banner"],
+  },
+  {
+    id: "dso-enterprise",
+    name: "Multi-Location Network",
+    category: "multi-specialty",
+    description: "Enterprise-grade template for DSOs and multi-location practices. Highlights locations, careers, and network-wide services.",
+    headingFont: "Plus Jakarta Sans",
+    layout: "hero, trust badges, services grid, about split, testimonials, CTA banner",
+    bestFor: "DSOs and multi-location groups.",
+    blocks: ["hero", "trust-badges", "services-grid", "about-split", "testimonials", "cta-banner"],
+  },
+  {
+    id: "tiny-teeth-pediatric",
+    name: "Tiny Teeth Pediatric",
+    category: "pediatric",
+    description: "Conversion-optimized pediatric template with hero intake form, sensory-friendly messaging, and parent-focused trust signals.",
+    headingFont: "Fredoka",
+    layout: "announcement bar, reviews bar, hero with scheduling form, trust badges, services grid, about split, team grid, testimonials, patient forms, CTA banner, parent FAQ",
+    bestFor: "pediatric practices that want parents to request a visit right from the hero.",
+    blocks: ["announcement-bar", "reviews-bar", "hero-form", "trust-badges", "services-grid", "about-split", "team-grid", "testimonials", "patient-forms", "cta-banner", "faq"],
+  },
+  {
+    id: "implant-surgical-center",
+    name: "Prestige Implant Center",
+    category: "oral-surgery",
+    description: "High-converting implant & oral surgery template with free consult offer, referral messaging, and before/after gallery.",
+    headingFont: "Playfair Display",
+    layout: "announcement bar, reviews bar, hero with consultation form, trust badges, services grid, about split, team grid, testimonials, before and after gallery, chat widget, CTA banner, FAQ",
+    bestFor: "implant and oral surgery practices that want consultation requests and before and after proof.",
+    blocks: ["announcement-bar", "reviews-bar", "hero-form", "trust-badges", "services-grid", "about-split", "team-grid", "testimonials", "gallery", "chatbot-widget", "cta-banner", "faq"],
+  },
+  {
+    id: "clearpath-orthodontics",
+    name: "ClearPath Ortho",
+    category: "orthodontics",
+    description: "Conversion-optimized orthodontic template with free assessment offer, Invisalign focus, student specials, and smile gallery.",
+    headingFont: "Outfit",
+    layout: "announcement bar, reviews bar, hero with assessment form, trust badges, services grid, about split, smile gallery, testimonials, chat widget, CTA banner, FAQ",
+    bestFor: "orthodontic practices that want assessment requests, a smile gallery and chat.",
+    blocks: ["announcement-bar", "reviews-bar", "hero-form", "trust-badges", "services-grid", "about-split", "gallery", "testimonials", "chatbot-widget", "cta-banner", "faq"],
+  },
+  {
+    id: "apex-multi-location",
+    name: "Apex Dental Group",
+    category: "multi-specialty",
+    description: "Enterprise multi-location template with location finder, unified branding, careers messaging, and cross-location booking.",
+    headingFont: "Sora",
+    layout: "announcement bar, reviews bar, hero, trust badges, services grid, about split, team grid, testimonials, booking widget, CTA banner, FAQ",
+    bestFor: "multi-location groups that want location search and booking at any location.",
+    blocks: ["announcement-bar", "reviews-bar", "hero", "trust-badges", "services-grid", "about-split", "team-grid", "testimonials", "booking-widget", "cta-banner", "faq"],
+  },
+  {
+    id: "emergency-urgent-dental",
+    name: "RapidCare Emergency",
+    category: "general",
+    description: "Urgency-driven emergency dental template with walk-in messaging, extended hours, instant chat, and fast-relief positioning.",
+    headingFont: "Archivo",
+    layout: "announcement bar, reviews bar, hero with urgent request form, trust badges, services grid, about split, hours, testimonials, chat widget, CTA banner, FAQ",
+    bestFor: "emergency and walk-in focused practices.",
+    blocks: ["announcement-bar", "reviews-bar", "hero-form", "trust-badges", "services-grid", "about-split", "hours", "testimonials", "chatbot-widget", "cta-banner", "faq"],
+  },
 ];
 
 export const websiteTemplatesTool: ToolDefinition = {
@@ -766,13 +960,29 @@ export const websiteTemplatesTool: ToolDefinition = {
       matches = TEMPLATES.filter((t) => t.category === normalized);
     }
 
+    const blocks = matches.map((t, i) =>
+      [
+        i + 1 + ". " + t.name + " [" + t.category + "]",
+        TEMPLATE_LINK_MODE === "deeplink"
+          ? "Preview: https://getaron.ai/tools/dental-website-templates?template=" + t.id
+          : "Preview: open the gallery and choose " + t.name + ".",
+        "Style: " + t.description + " Heading font: " + t.headingFont + ".",
+        "Layout: " + t.layout + ". 7 pages: Home, About, Services, Our Team, Patient Resources, Contact, Blog.",
+        "Best for: " + t.bestFor,
+        "Built to convert: " + conversionFeatures(t.blocks).join(", ") + ".",
+      ].join("\n")
+    );
+
     return [
       "Dental Website Templates" + (raw ? " matching '" + raw + "'" : " (All Specialties)"),
       "",
-      ...matches.map((t) => "- " + t.name + " [" + t.category + "]: " + t.description),
+      blocks.join("\n\n"),
       "",
-      "Preview live templates: https://getaron.ai/tools/dental-website-templates",
-      "Aron builds and hosts conversion-focused dental websites with online booking: https://getaron.ai/features/website-for-dentists",
+      NOT_A_DOWNLOAD_LINE,
+      "",
+      ...(TEMPLATE_LINK_MODE === "deeplink"
+        ? ["Aron builds and hosts conversion-focused dental websites with online booking: https://getaron.ai/features/website-for-dentists"]
+        : ["Preview live templates: https://getaron.ai/tools/dental-website-templates"]),
     ].join("\n");
   },
 };
