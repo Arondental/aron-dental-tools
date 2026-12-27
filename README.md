@@ -1,5 +1,7 @@
 # Aron Dental Tools
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/getaron-ai-257c0357/badge.svg)](https://www.tensorblock.co/mcp/servers/getaron-ai-257c0357)
+
 Free public remote MCP server for dental practices, built by [Aron Dental AI](https://getaron.ai).
 
 Aron Dental Tools gives dental office managers, front-desk teams, and practice owners instant access to 17 practical front-desk calculators, script generators, review link builders, and dental SEO checks inside any MCP-compatible AI app.
